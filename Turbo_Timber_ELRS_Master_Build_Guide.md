@@ -1,300 +1,656 @@
-# E-Flite Turbo Timber Evolution 1.5m — Master ELRS & MATEKSYS F405-Wing-V2 Build & Configuration Guide
+# E-Flite Turbo Timber Evolution 1.5m — Master Build, Wiring & Configuration Guide
 
-This guide provides an end-to-end, strictly ordered, step-by-step procedure for building, wiring, flashing, and configuring the **E-Flite Turbo Timber Evolution 1.5m** with open-source flight hardware.
+**MATEKSYS F405-WING-V2 (INAV) + RadioMaster RP3 V2 (ExpressLRS / CRSF) + RadioMaster Boxer (EdgeTX) + DJI O4 Air Unit**
+
+This is the definitive, start-to-finish How-To for converting a stock **E-Flite Turbo Timber Evolution 1.5m** to open-source flight hardware and reaching a *safe* maiden flight. Follow it in order. Every phase ends with a checkpoint you must pass before moving on, and most steps include a **✅ How to verify** line so you can confirm the work rather than hope.
+
+> [!WARNING]
+> **This is followed by a human working on a real aircraft.** A wrong pin, an inverted axis, a missing failsafe, or an over-volted servo can destroy hardware or crash the plane. The **propeller stays OFF** for every bench, mounting, and configuration step — it goes on only in Phase 15, at the field, after every check has passed.
+
+### How to use this guide
+- **Read a whole phase before starting it.** Gather what it needs first.
+- Do the **✅ How to verify** checks as you go. If one fails, stop and fix it before continuing.
+- Two items can only be closed by inspecting *your* hardware on the bench — they are tagged **⚠️ VERIFY #1** and **⚠️ VERIFY #2** and summarized at the end.
+- Menu names in INAV / EdgeTX / ExpressLRS drift between versions. Treat the **value** as authoritative and confirm the **path** against your installed version (INAV wiki: https://github.com/iNavFlight/inav/wiki ; ELRS: https://www.expresslrs.org/ ; EdgeTX: https://edgetx.gitbook.io/ ; board pinout: https://www.mateksys.com/?portfolio=f405-wing-v2 ).
+
+### Tools & consumables you will need
+Soldering iron (fine tip) + 60/40 rosin solder + flux · heat-shrink assortment · **digital multimeter** (continuity + DC volts — you cannot do this build safely without one) · hex drivers / small Phillips · thread-lock (blue) · double-sided foam / vibration-damping tape · hook-and-loop battery straps · thin & medium CA glue (only if fitting slats) · zip ties + cable sleeve · USB-C cable · wire strippers · a LiPo-safe bench area.
 
 ---
 
 ## Equipment Specifications
 
-| Component | Model / Specification |
-| :--- | :--- |
-| **Airframe** | E-Flite Turbo Timber Evolution 1.5m STOL |
-| **Flight Controller** | MATEKSYS F405-WING-V2 |
-| **Receiver** | RadioMaster RP3 V2 ExpressLRS 2.4GHz Nano Diversity (CRSF) |
-| **Transmitter** | RadioMaster Boxer (EdgeTX) |
-| **Servos** | Miuxei MG90S Metal-Gear (Ailerons), Stock (Elevator/Rudder/Flaps) |
-| **ESC** | Spektrum Avian 80A Smart ESC (BL10 800Kv Motor) |
-| **Battery** | Zeee 4S 3300mAh 100C LiPo (XT60) |
-| **FPV System** | DJI O4 Air Unit + DJI Goggles N3 |
-| **Software Stack** | INAV 7.x/8.x (`MATEKF405SE` Target) + EdgeTX |
+| Component | Model / Specification | Source |
+| :--- | :--- | :--- |
+| **Airframe** | E-Flite Turbo Timber Evolution 1.5m STOL | — |
+| **Flight Controller** | MATEKSYS F405-WING-V2 (INAV, target `MATEKF405SE`) | mateksys.com |
+| **Receiver** | RadioMaster RP3 V2 ExpressLRS 2.4 GHz Nano Diversity (CRSF, ELRS v3) | RP3 manual |
+| **Transmitter** | RadioMaster Boxer (EdgeTX), internal ELRS 2.4 GHz | — |
+| **Motor** | E-flite BL10 800Kv, 14-pole outrunner (EFLM17552) | Airframe manual p.3 |
+| **ESC** | Spektrum Avian Smart ESC — **amperage/connector: see ⚠️ VERIFY #2** | Airframe manual p.3 / build log |
+| **Aileron Servos** | 2× Miuxei MG90S metal-gear (4.8–6.0 V) on S3/S4 | MG90S datasheet |
+| **Elev / Rud / Flap Servos** | Stock Spektrum SPMSA370 9 g metal-gear digital | Airframe manual p.3 |
+| **Battery** | Zeee 4S 3300 mAh 100C LiPo (XT60 retrofit) | Build log §3 |
+| **GPS** | HGLRC Mini M100 (M10, UBLOX 115200, **GPS-only, no compass**) | M100 manual |
+| **FPV** | DJI O4 Air Unit + DJI Goggles N3 | DJI O4 manual |
+| **Software** | INAV 8.0.x (**do not use 6.x/7.0**) + EdgeTX 2.8+ | — |
+
+> [!IMPORTANT]
+> **Pin the INAV version.** The F405-WING-**V2** uses an **ICM42688-P** gyro and **DPS310** baro. Older `MATEKF405SE` builds (INAV 6.0/7.0) fail to detect these (connect, then drop). Flash a recent stable release — **INAV 8.0.x** is known-good; minimum **7.1**. In CLI `status` the ICM42688-P is reported as **`ICM42605`** (shared driver). **Normal, not a fault.**
+
+### Master Pin / Port / Channel Map (identical across every project document)
+
+| FC Resource | Connected To | Notes |
+| :--- | :--- | :--- |
+| **VBAT / GND** | Zeee 4S LiPo via XT60 | Powers all internal BECs |
+| **S1** | Avian ESC throttle **signal + ground only** | ESC red BEC wire **left disconnected** |
+| **S2** | *Spare* | — |
+| **S3** | Right Aileron (MG90S) | Vx rail (live by default) |
+| **S4** | Left Aileron (MG90S) | Vx rail (live by default) |
+| **S5** | Elevator (SPMSA370) | Vx rail — needs Vx2→Vx bridge |
+| **S6** | Rudder (SPMSA370) | Vx rail — needs Vx2→Vx bridge |
+| **S7** | Flaps Y-harness (SPMSA370 ×2) | Vx rail — needs Vx2→Vx bridge |
+| **UART1** (TX1/RX1) | DJI O4 Air Unit | MSP DisplayPort |
+| **UART2** (TX2/RX2) | RP3 receiver | CRSF (SoftSerial on TX2 **must be OFF**) |
+| **UART3** (TX3/RX3) | HGLRC M100 GPS | UBLOX 115200 |
+| **Vx BEC** | Servo rail | **Set to 6.0 V** (Phase 2) |
+| **5V BEC** | RP3, GPS, FC logic | — |
+| **9V BEC (filtered)** | DJI O4 power | Never raw VBAT |
+
+| Radio Channel | Function | Detail |
+| :--- | :--- | :--- |
+| CH1 | Roll (aileron stick) | 100% linear, no mix in EdgeTX |
+| CH2 | Pitch (elevator stick) | 100% linear |
+| CH3 | Throttle | 100% linear |
+| CH4 | Yaw (rudder stick) | 100% linear |
+| **CH5 (AUX1)** | **ARM** | ELRS binary switch — **never** a servo/analog |
+| CH6 (AUX2) | Flaps | 3-position switch |
+| CH7 (AUX3) | Flight Mode | 3-position: Manual / Angle / Horizon |
+
+**Sensor scales (MATEK F405-WING-V2):** Battery voltage divider = **1100**; current scale = **150** (V2's 220A sensor — *not* the original F405-WING's 317).
 
 ---
 
-## Order of Operations Workflow Overview
+## Channel & Mixer Architecture — read this before touching the radio
+
+**The flight controller is the mixer. The radio is a dumb, linear stick sender.**
+
+- EdgeTX sends **raw, unmixed, 100% linear CH1–CH4** (Roll, Pitch, Throttle, Yaw). No dual rates, expo, travel trimming, or direction reversing on the radio.
+- **All** aileron behavior — endpoints, sub-trim, differential, flaperons, spoilerons — is set **in INAV**, on FC outputs **S3/S4**.
+- **Never** map ailerons to CH2/CH7, never tune aileron travel in the EdgeTX **OUTPUTS** screen, and never plug a servo into the receiver. (Mapping a servo to the CH5/AUX1 arm channel is exactly what melted the stock aileron servos — see the build log.)
+
+> [!CAUTION]
+> If any instruction — including older notes on this aircraft — tells you to trim aileron travel in EdgeTX or wire a servo to the RX, **reject it.** Leave EdgeTX CH1–4 at 100% and do the work in INAV.
+
+---
+
+## Order of Operations
 
 ```mermaid
 graph TD
-    A["Phase 1: Transmitter (EdgeTX & ELRS) Setup"] --> B["Phase 2: FC Hardware Preparation & Soldering"]
-    B --> C["Phase 3: INAV Flashing & Serial RX Setup"]
-    C --> D["Phase 4: Servo & Receiver Bench Centering"]
-    D --> E["Phase 5: Power System (XT60) Soldering"]
-    E --> F["Phase 6: Airframe Mechanical Installation"]
-    F --> G["Phase 7: FPV System (DJI O4) Wiring"]
-    G --> H["Phase 8: INAV Calibration, Modes & Mixer"]
-    H --> I["Phase 9: CG Balancing & Pre-Flight Checks"]
-    I --> J["Phase 10: Advanced Flight Tuning (Flaperons/Reversal)"]
+    subgraph BENCH["A · Bench & Radio Prep"]
+        P1["1 · Transmitter (EdgeTX+ELRS)"] --> P2["2 · FC Prep (Vx 6.0V)"] --> P3["3 · Flash INAV"]
+    end
+    subgraph AIR["B · Airframe Build"]
+        P4["4 · Airframe Assembly"]
+    end
+    subgraph WIRE["C · Power & Wiring"]
+        P5["5 · XT60 Power"] --> P6["6 · Solder All Harnesses"]
+    end
+    subgraph CFG1["D · First Config"]
+        P7["7 · Ports, RX, Bind"] --> P8["8 · Mixer & Servo Map"]
+    end
+    subgraph MOUNT["E · Install in Airframe"]
+        P9["9 · Mount FC/RX/GPS/O4/ESC/Servos"]
+    end
+    subgraph CFG2["F · Full Config"]
+        P10["10 · Accel, Modes, OSD"] --> P11["11 · GPS Fix"] --> P12["12 · Directions, Throws, Mixes"]
+    end
+    subgraph FLY["G · Safety & Flight"]
+        P13["13 · ESC Cal, Disarm, Failsafe, Link"] --> P14["14 · CG Validation"] --> P15["15 · Pre-Flight & Maiden"]
+    end
+    P3 --> P4 --> P5
+    P6 --> P7
+    P8 --> P9 --> P10
+    P12 --> P13
 ```
 
 ---
+
+# PART A · BENCH & RADIO PREP
 
 ## Phase 1: Radio Transmitter (RadioMaster Boxer / EdgeTX) Setup
 
-Execute this phase **first** on your bench before connecting any battery to the plane.
+Do this **first**, before any battery touches the plane. It costs nothing and catches radio-side mistakes early.
 
-### 1.1 Firmware & Lua Script Preparation
-1. Ensure your RadioMaster Boxer is running **EdgeTX 2.8+**.
-2. Download and place the **`ExpressLRS.lua`** script into the `SCRIPTS/TOOLS` folder on your radio's SD card.
-3. Turn on the transmitter, press `SYS`, navigate to **ExpressLRS**, and set your desired **Packet Rate** (e.g., `250Hz` or `100Hz Full`) and **Telemetry Ratio** (e.g., `1:64`).
+### 1.1 Firmware & ExpressLRS Lua
+1. Confirm the Boxer runs **EdgeTX 2.8 or newer** (`SYS` → *Version*).
+2. Copy **`ExpressLRS.lua`** into `SCRIPTS/TOOLS` on the SD card (match the Lua to ELRS v3).
+3. `SYS` → **ExpressLRS**, then set:
+   - **Packet Rate:** `250Hz` (best latency/range balance for a park/STOL plane; drop to `150Hz` for more range margin).
+   - **Telemetry Ratio:** `Std` (or `1:64`).
+   - **Power:** start at `100mW`.
 
-### 1.2 Model Profile Creation
-1. Press `MDL` to access the Model Select screen. Create a new model named **`Turbo Timber`**.
-2. Select **Internal RF** -> Mode: **`CRSF`**. Set Status to `On`.
+### 1.2 Model profile
+1. `MDL` → create a new model **`Turbo Timber`** from a **blank/ACRO** template (no pre-built mixes).
+2. Internal RF → Mode **`CRSF`**, Status **On**.
 
-### 1.3 Channel Order & Mixer Mapping
-In EdgeTX, the flight controller acts as the mixer. Set up 100% linear control outputs on CH1–CH4, and assign switches for CH5–CH7.
+### 1.3 Channel order & mixer map
+Set CH1–CH4 as **100% linear** inputs; assign switches to CH5–CH7. **No dual rates, expo, or travel limits on the radio.**
 
-| Channel | Input / Switch | Function | Range / Details |
+| Channel | Input / Switch | Function | Endpoints |
 | :--- | :--- | :--- | :--- |
-| **CH1** | Aileron Stick (`Ail`) | Roll | -100% to +100% |
-| **CH2** | Elevator Stick (`Ele`) | Pitch | -100% to +100% |
-| **CH3** | Throttle Stick (`Thr`) | Throttle | -100% to +100% |
-| **CH4** | Rudder Stick (`Rud`) | Yaw | -100% to +100% |
-| **CH5 (AUX1)** | Switch `SF` (2-Pos) | **ARM Switch** | **MANDATORY ELRS ARM** (1000µs = Disarmed, 2000µs = Armed) |
-| **CH6 (AUX2)** | Switch `SE` (3-Pos) | Flaps Toggle | Up = 1000µs (Up), Mid = 1500µs (Half), Down = 2000µs (Full) |
-| **CH7 (AUX3)** | Switch `SA` (3-Pos) | Flight Mode | Pos 1 = Manual, Pos 2 = Angle (Stabilized), Pos 3 = Horizon |
+| CH1 | Aileron stick `Ail` | Roll | −100% / +100% |
+| CH2 | Elevator stick `Ele` | Pitch | −100% / +100% |
+| CH3 | Throttle stick `Thr` | Throttle | −100% / +100% |
+| CH4 | Rudder stick `Rud` | Yaw | −100% / +100% |
+| **CH5 (AUX1)** | 2-pos switch `SF` | **ARM** | 1000 µs = Disarmed, 2000 µs = Armed |
+| CH6 (AUX2) | 3-pos switch `SE` | Flaps | Up=1000 / Half=1500 / Full=2000 µs |
+| CH7 (AUX3) | 3-pos switch `SA` | Flight Mode | Manual / Angle / Horizon |
 
 > [!IMPORTANT]
-> **ExpressLRS Channel 5 Requirement:** ExpressLRS reserves CH5 (AUX1) as a 1-bit high-priority binary Arm switch. **Never** map servos or smooth analog controls to CH5.
+> **ELRS CH5 rule:** ExpressLRS hard-reserves CH5 (AUX1) as a 1-bit binary Arm switch. It **cannot** pass smooth analog. Never assign a servo or proportional control to CH5.
+
+**✅ How to verify:** Open the model's **Channel Monitor**. CH1–4 sweep smoothly −100↔+100 and return to 0 at center; CH5 snaps between two positions with `SF`; CH6/CH7 show three discrete steps. <!-- PHOTO: EdgeTX channel monitor showing CH1-4 sweep and CH5 snap -->
+
+**Checkpoint 1:** Boxer on EdgeTX 2.8+, ELRS internal RF on CRSF at your chosen packet rate, channel map verified in the monitor.
 
 ---
 
-## Phase 2: Flight Controller Bench Preparation & Soldering
+## Phase 2: Flight Controller Bench Preparation (Servo Power Rail)
 
-Perform all work in this phase on your workbench with the **MATEKSYS F405-WING-V2** unpowered and disconnected from USB and the LiPo battery. 
+Board **unpowered**, off USB and battery, on an anti-static surface.
 
-### 2.1 Solder the Vx Power Rail & Voltage Jumpers (Bottom of Board)
+### 2.1 Why the Vx rail needs bridging
+The F405-WING-V2 isolates clean 5 V logic from "dirty" servo power. The servo rail is fed by a dedicated **5 A adjustable BEC called `Vx`**:
+- **S3/S4 (ailerons) are already on the Vx rail** — no bridge needed.
+- **S5–S9 have dead `+` pins until you bridge `Vx2` → `Vx`.** The `Vx2` pads are non-functional as shipped; bridging them ties S5–S9 to the same 5 A Vx pool. *(Source: MATEK F405-WING-V2 page; corroborated by the F405-WMN/WSE family manuals showing S3–S6 on the Vx rail.)*
 
-**Why are we doing this?** 
-Flight controllers separate their sensitive 5V electronics (the processor, receiver, GPS) from the "dirty" high-current power needed by servos. By default, the servo pins (S3 through S9) on the F405-WING-V2 have **no power** going to them. The board has a dedicated 5 Amp BEC (Battery Eliminator Circuit) called **Vx** designed specifically for servos, but you must manually bridge copper pads to route that power to the servo rail.
+### 2.2 Bridge Vx2 → Vx
+1. Flip the board to the **bottom**. Under the S1–S9 header row, find the adjacent **`Vx`** and **`Vx2`** pads.
+2. Flux both, then melt one clean solder bridge across them. <!-- PHOTO: bottom of F405-WING-V2 with Vx-to-Vx2 solder bridge -->
 
-1. **Locate the `Vx` and `Vx2` pads:** 
-   * Turn the board over to the **bottom** side. 
-   * Look directly underneath the long row of servo header pins (S1-S9). You will see two adjacent copper pads labeled **`Vx`** and **`Vx2`**. 
-   * **Action:** Apply a drop of flux and melt a solder bridge across these two pads. This physically connects the output of the 5A Vx regulator into the S5-S9 pin rail (S3 and S4 are usually already on the Vx rail, but this ensures the entire block shares the 5A pool).
+**✅ How to verify:** With a multimeter in continuity mode, the two pads now beep as connected; no bridge to any neighboring pad.
 
-2. **Set the Voltage for the Vx Rail:**
-   * **Why 6V?** Your Miuxei MG90S metal-gear servos are rated for 4.8V to 6.0V. Running them at 6.0V maximizes their torque and speed, which is crucial for fighting wind on large ailerons and flaps.
-   * **Locating the Jumper:** Look near the `Vx / Vx2` pads on the bottom of the board. You will see a cluster of three tiny solder pads. The silkscreen might say `5V`, a middle unmarked pad, and `6V` (or `7V2` depending on the manufacturing batch of the V2 board). By default, there is a tiny factory solder bridge connecting the middle pad to `5V`.
-   * **Action:** If you want 6V, you must use a soldering iron to wipe away the factory solder connecting the middle pad to `5V` (breaking the 5V connection). Then, apply a new drop of solder to bridge the middle pad to the **`6V`** pad. 
-   * *Troubleshooting the Silkscreen:* If your specific board batch does not explicitly say `6V` (some only show `5V / 7.2V`), leave it on the factory `5V` default. Pushing 7.2V into MG90S servos will burn out their internal motors instantly. 5V is perfectly safe and provides excellent torque for the Turbo Timber.
+### 2.3 Set the Vx voltage to 6.0 V
+**This build commits to Vx = 6.0 V everywhere.** The MG90S is rated **4.8–6.0 V** (2.2 kgf·cm / 0.08 s·60° at 6 V vs 1.8 kgf·cm / 0.1 s·60° at 4.8 V — *MG90S datasheet*); 6.0 V gives the torque/speed the big STOL ailerons and flaps need to fight wind without stalling. The stock SPMSA370 digital servos are likewise rated to 6.0 V.
 
-### 2.2 Solder the RadioMaster RP3 Receiver to UART2 (Top of Board)
-
-**Why are we doing this?**
-The RP3 is a serial receiver, meaning it doesn't use a separate wire for every channel (like old PWM receivers). It sends all 16 channels of data down a single digital wire pair using the Crossfire (CRSF) protocol. We use **UART2** because INAV firmware defaults to looking for serial receivers on UART2.
-
-1. **Locate UART2:**
-   * Flip the board back to the **top** side (where the USB port is).
-   * Look along the side edge of the board for a cluster of four pads labeled: **`TX2`**, **`RX2`**, **`5V`**, and **`G`**.
-
-2. **Soldering the 4-Wire Harness:**
-   * **`GND` (Ground):** Solder the black wire from the RP3 `GND` pad to the FC **`G`** pad. *(Why: Completes the electrical circuit).*
-   * **`5V` (Power):** Solder the red wire from the RP3 `5V` pad to the FC **`5V`** pad. *(Why: On the F405-WING-V2, this specific 5V pad is powered when you plug in a USB cable, meaning you can bind your receiver without needing to plug in the dangerous LiPo battery).*
-   * **`TX` (Data Downlink):** Solder the wire from the RP3 `TX` pad to the FC **`RX2`** pad. *(Why: Serial communication always crosses over. The receiver Transmits (TX) data to the flight controller's Receive (RX) port).*
-   * **`RX` (Telemetry Uplink):** Solder the wire from the RP3 `RX` pad to the FC **`TX2`** pad. *(Why: The flight controller Transmits (TX) battery voltage and GPS data back up to the receiver's Receive (RX) port to send to your radio).*
-
-> [!TIP]
-> **Check Signal Crossing**: Remember that serial data lines cross. If your receiver powers on but INAV doesn't show stick movements later, the most common mistake is wiring TX to TX and RX to RX. Double-check that TX goes to RX2, and RX goes to TX2.
-
----
-
-## Phase 3: INAV Firmware Flashing & Serial RX Setup
-
-### 3.1 USB-C & DFU Recovery Mode
-1. Install **INAV Configurator 7.x or 8.x** on your computer.
-2. If using macOS, remove app quarantine via terminal:
-   `sudo xattr -rd com.apple.quarantine /Applications/iNav\ Configurator.app`
-3. Hold the physical **BOOT button** on the F405-WING-V2 board while plugging in the USB-C cable. Release the button when the top-right corner of INAV Configurator displays **DFU**.
-
-### 3.2 Firmware Flashing
-1. Click **Firmware Flasher** on the welcome screen.
-2. Target: **`MATEKF405SE`**.
-3. Toggle **Full Chip Erase** to `ON`.
-4. Click **Load Firmware [Online]**, then **Flash Firmware**.
-
-### 3.3 Ports & Receiver Setup
-1. Reconnect to INAV in normal serial mode (`/dev/cu.usbmodemXXXX` or `COMx`).
-2. Navigate to **Ports**:
-   - On **UART2**, toggle **Serial RX** to `ON`. Save and Reboot.
-3. Navigate to **Receiver**:
-   - Receiver Type: **`Serial (via UART)`**
-   - Serial Receiver Provider: **`CRSF`**
-   - Click **Save and Reboot**.
-
-### 3.4 ExpressLRS Binding & Control Verification
-1. Power up the RP3 receiver (via USB or LiPo). Put the receiver in bind mode (plug/unplug 3 times rapidly, or use binding phrase).
-2. Run `ExpressLRS.lua` on the Boxer radio and select **Bind**.
-3. Once bound (solid green LED on RP3), open the INAV **Receiver** tab:
-   - Move Boxer sticks and verify: CH1 (Roll), CH2 (Pitch), CH3 (Throttle), CH4 (Yaw) move smoothly between `1000µs` and `2000µs` with midpoints at `1500µs`.
-   - Toggle Switch `SF` to verify CH5 moves between `1000µs` (Disarmed) and `2000µs` (Armed).
-
----
-
-## Phase 4: Servo Mapping & Mechanical Bench Centering
-
-### 4.1 Flight Controller PWM Pin Output Layout
-
-```
-                  F405-WING-V2 PWM OUTPUT PINS
-  +----------------------------------------------------------+
-  |  S1  |  S2  |  S3  |  S4  |  S5  |  S6  |  S7  |  S8  ... |
-  |  ESC | Open | R_AIL| L_AIL| ELEV | RUDD | FLAP | Open     |
-  +----------------------------------------------------------+
-```
-
-| Pin Pad | Component / Signal | Voltage Rail | Notes |
-| :--- | :--- | :--- | :--- |
-| **S1** | Avian ESC Signal (Throttle) | BEC 5V | Motor control |
-| **S2** | *Unused / Open* | — | Spare output |
-| **S3** | **Right Aileron Servo** | Vx (6.0V) | Independent channel |
-| **S4** | **Left Aileron Servo** | Vx (6.0V) | Independent channel |
-| **S5** | Main Elevator Servo | Vx (6.0V) | Tail surface |
-| **S6** | Main Rudder Servo | Vx (6.0V) | Tail surface |
-| **S7** | Flaps Y-Harness | Vx (6.0V) | Shared with wing navigation LEDs |
-
-### 4.2 Servo Neutral Calibration Protocol
 > [!WARNING]
-> **SAFETY MANDATE**: Remove the motor propeller before connecting the flight battery for bench calibration.
+> **Never select 7.2 V** — it cooks the MG90S instantly. The Vx BEC offers 5 / 6 / 7.2 V — pick **6.0 V**.
 
-1. Connect loose Miuxei MG90S servos to pins **S3** and **S4** on the FC without mounting control arms.
-2. Connect the 4S LiPo battery to power the main Vx BEC. The FC outputs a neutral **1500µs** signal to all servo rails.
-3. While powered, press the plastic servo horns onto the output splines at a precise **90° right angle** to the servo body, then tighten the center retaining screw.
+1. Near the `Vx/Vx2` pads, find the voltage-select jumper (`5V` / mid / `6V`/`7V2`). A factory bridge ties the middle pad to `5V`.
+2. Wipe away the `5V` bridge and re-bridge the middle pad to **`6V`**.
+3. *If your board batch exposes only `5V / 7.2V` (no `6V` pad):* **leave it at 5 V** — do **not** choose 7.2 V. Then use 5.0 V consistently everywhere below and note the change. (Default for this guide is 6.0 V.)
 
----
-
-## Phase 5: Power System (XT60) Retrofit
-
-Retrofit the battery and ESC connectors to high-current Male/Female XT60 connectors to eliminate adapter bottle-necks.
-
-### 5.1 Thermal Soldering Protocol
-* **Iron Temperature**: 380°C – 400°C (715°F – 750°F).
-* **Solder**: 60/40 Rosin-Core.
-
-### 5.2 Mandatory Isolation Steps
-1. **Cut ONLY one wire at a time.** Never cut RED and BLACK wires together.
-2. Cut the **RED (Positive)** wire from the ESC/Battery lead.
-3. Strip 5mm of insulation, slide a heat-shrink tube onto the wire, apply flux, and pre-tin the bare copper strands.
-4. Pre-tin the XT60 terminal solder cup. Fuse wire and terminal cup using a 3-second thermal bridge contact.
-5. Slide the heat-shrink tube over the completed solder joint and shrink it completely **before** cutting or stripping the BLACK (Negative) wire.
-6. Repeat the process for the **BLACK (Negative)** wire.
+**Checkpoint 2:** One clean `Vx2`→`Vx` bridge (continuity-confirmed); voltage jumper on `6V`; no stray solder. Actual rail voltage is metered under power in Phase 9.
 
 ---
 
-## Phase 6: Airframe Mechanical Installation & Linkage Setup
+## Phase 3: Flash INAV (bare board)
 
-### 6.1 Servo Mounting & Horn Clearance
-1. Mount the centered MG90S servos into the molded foam wing pockets. Secure with servo tape or hot glue.
-2. Connect pushrod clevices to the servo arms and control horns.
-3. Verify that the plastic horn moves freely without rubbing foam pocket edges throughout full travel.
+Flash before wiring, while the **BOOT** button and USB-C port are easy to reach. **USB only — no battery.**
 
-### 6.2 EdgeTX Physical Travel Limit Calibration
-1. Access the **OUTPUTS** screen on your Boxer radio (`MDL` -> page through to `OUTPUTS`).
-2. Highlight **CH1 (Right Aileron)** and **CH2 (Left Aileron)**.
-3. Move stick to full deflection:
-   - Adjust **Min** and **Max** travel percentage limits so the ailerons reach maximum intended physical travel without hinge binding or servo strain/buzzing.
-4. If a control surface moves inverted relative to stick input, highlight **Direction** for that channel and toggle to `INV`.
+### 3.1 Configurator & (macOS) permissions
+1. Install **INAV Configurator** for the 8.x firmware line.
+2. macOS only: clear quarantine — `sudo xattr -rd com.apple.quarantine /Applications/iNav\ Configurator.app` — then *System Settings → Privacy & Security → "Allow accessories to connect" → Always*. Confirm a serial path with `ls /dev/cu.usb*`.
+
+### 3.2 DFU & flash
+1. Hold the board's **BOOT** button, insert USB-C, release. The Configurator's top-right shows **DFU**.
+2. **Firmware Flasher** (bottom-left of the welcome screen, *before* Connect).
+3. Target **`MATEKF405SE`**, firmware **INAV 8.0.x**, **Full Chip Erase = ON**. Load Firmware (Online) → Flash.
+
+**✅ How to verify:** Reconnect in normal serial mode. On the **Setup** tab the 3D aircraft model tracks board motion (gyro/accel alive) and a **baro** is listed. In the **CLI**, type `status` — the gyro may read **`ICM42605`** (that is the ICM42688-P; normal). If sensors are missing you are on too-old firmware — reflash a newer 8.x build (do **not** drop to 6.x/7.0).
+
+**Checkpoint 3:** INAV 8.0.x on `MATEKF405SE`; Setup responds to motion; baro present.
 
 ---
 
-## Phase 7: FPV Digital Video System (DJI O4 Air Unit + Goggles N3)
+# PART B · AIRFRAME BUILD
 
-### 7.1 Wiring Interconnect Layout
-Connect the DJI O4 Air Unit harness to the F405-WING-V2 top pads:
+## Phase 4: Airframe Mechanical Assembly
 
-```
-      DJI O4 AIR UNIT                       MATEKSYS F405-WING-V2
-    +-------------------+                    +-------------------+
-    | Power (Red)       |------------------->| 9V (Filtered BEC) |
-    | Ground (Black)    |------------------->| G (Ground)        |
-    | O4 TX (White)     |------------------->| RX1 (UART1 RX)    |
-    | O4 RX (Gray)      |------------------->| TX1 (UART1 TX)    |
-    +-------------------+                    +-------------------+
-```
+Build (or, if converting an already-assembled BNF/PNP, strip the stock electronics and re-verify) the airframe to a "rolling glider": gear on, tail on, wings joined, control surfaces hinged and moving freely — **electronics not yet installed.** Fastener callouts are from the airframe manual.
+
+> [!WARNING]
+> Do not install the propeller or spinner at any point in this guide until Phase 15. Keep the motor unable to spin a prop while you work.
+
+### 4.1 Landing gear
+1. Insert the **left** main-gear leg into the fuselage-side pocket over the aluminum pivot block; thread the **M2.5 × 10 mm** machine screws into the block. Repeat for the **right**.
+2. Mount the two spring assemblies to the pre-installed plastic bracket between the legs with **3 × 10 mm** self-tapping screws; clamp them at the joiner with the **2 × 6 mm** self-tapping screws. <!-- PHOTO: landing gear + spring assemblies installed -->
+
+**✅ How to verify:** Gear is firm, legs symmetric, plane rolls straight.
+
+### 4.2 Horizontal & vertical stabilizer / tail surfaces
+1. Slide the horizontal-stabilizer joiner (**A**) into the hole at the rear of the fuselage.
+2. Flex each elevator up/down several times to free the hinge.
+3. Fit the two-piece (L/R) horizontal stabilizer, **control horns facing down**; secure with two **3 × 12 mm** self-tapping screws (**B**).
+4. **Pushrod keepers:** insert each pushrod's 90° bend into the **outer** hole of the control horn, then into the keeper; rotate the keeper and press it onto the pushrod until it clicks. <!-- PHOTO: horizontal stab installed, control horn down, pushrod keeper engaged -->
+
+**✅ How to verify:** Elevator and rudder swing full travel with no binding; pushrod keepers hold; horns point the correct way (elevator horn down).
+
+### 4.3 Wings — slats decision, then join
+**Choose slats on or off first — it changes the CG datum edge and flight feel:**
+- **Slats OFF** (recommended default here): better high-speed behavior. This is the configuration the **60 mm CG** in this guide assumes. Apply the rectangular decals over the slat locations.
+- **Slats ON:** maximum slow-speed/STOL. Remove the foam slat-pocket covers, apply medium CA to each pocket, and mount each slat **rounded edge forward**, matching the **L/R** labels.
+
+Then join the wing:
+1. Insert the **wing joiner tube (B)** and slide the left and right halves together.
+2. Secure the halves with the **wing bracket (C)**.
+3. Set the wing aside for now; final installation onto the fuselage happens in Phase 9 after servos and wiring are routed. <!-- PHOTO: wing joiner tube and bracket -->
+
+**✅ How to verify:** Halves seat flush with no gap at the root; ailerons and flaps move freely by hand; slats (if fitted) are firmly bonded and symmetric.
+
+**Checkpoint 4:** Airframe is a complete rolling glider — gear, tail, and wing assembled, all control surfaces hinged and free — with **no electronics installed yet** and **no prop.**
+
+---
+
+# PART C · POWER & WIRING
+
+## Phase 5: Power System — XT60 Retrofit
+
+Replace lossy adapter blocks with a direct **XT60** joint so the ~50–55 A full-throttle draw of the BL10/Avian on 4S runs through one low-resistance connection.
 
 > [!CAUTION]
-> **Voltage Spike Warning**: Do **NOT** solder the DJI Air Unit power line directly to raw battery (VBAT) pads. High-current ESC motor switching causes voltage spikes that can destroy the video transmitter. Connect power exclusively to the **9V / 2A filtered BEC pad**.
+> **⚠️ VERIFY #2 — physical ESC amperage & connectors.** The airframe manual lists the stock ESC as **Avian 60A (SPMXAE1060, 3–6S, IC3)**; prior build notes say **80A**; the 80A datasheet shows dual **IC5**; the stock airframe uses **IC3/EC3**; this build was retrofitted to **XT60**. Only bench inspection closes this. **Read the ESC case label and inspect the actual battery/ESC connectors, and record both in your parts list.** It does not change any wiring or config here (the ESC BEC is left disconnected and 4S is inside both the 60A *and* 80A ranges), but it matters for current headroom (measured ~50–55 A is near the 60A's continuous rating, comfortable for an 80A).
 
-### 7.2 INAV OSD Configuration
-1. Open INAV Configurator, go to **Ports**:
-   - On **UART1**, set Peripherals to **`MSP`** (Baud rate: `115200`). Save & Reboot.
-2. Go to **OSD** tab:
-   - Enable **OSD Canvas Mode** (DisplayPort). Select desired flight elements (Voltage, Current, Home Direction, Altitude, RSSI).
-3. In your **DJI Goggles N3**, navigate to *Settings > Display > Canvas Mode* and select **Enable**.
+### 5.1 Thermal parameters
+Iron **380–400 °C (715–750 °F)**; 60/40 rosin-core; ~3–4 s per joint on 12–14 AWG.
 
----
+### 5.2 One-wire-at-a-time isolation (mandatory)
+> [!WARNING]
+> **Never strip both battery leads at once** — a bare red and bare black simultaneously is a dead short across your tools.
 
-## Phase 8: INAV Mixer, Sensor Calibration & Flight Modes
+1. Cut **only the RED (+)** wire. Strip 5 mm, slide heat-shrink on, flux, pre-tin the strands.
+2. Pre-tin the XT60 male cup; fuse wire-to-cup with a brief bridge drop; let it cool to a shiny joint.
+3. Slide and shrink the heat-shrink **fully over the red joint before touching the BLACK (−) wire.**
+4. Repeat for **BLACK (−)**.
+5. Match polarity end-to-end so plugging in can never reverse polarity.
 
-### 8.1 Accelerometer 6-Axis Calibration
-1. Place aircraft/FC on a level surface.
-2. In INAV **Setup** tab, click **Calibrate Accelerometer**.
-3. Follow the 6-position prompt (Level, On Back, Left Side, Right Side, Nose Up, Nose Down).
+**✅ How to verify:** Both joints shiny and fully insulated; multimeter confirms XT60 `+`↔ battery `+`, `−`↔ `−`, and **no** continuity between `+` and `−`; no exposed copper.
 
-### 8.2 Mixer Selection
-1. Go to **Mixer** tab:
-2. Select Platform Type: **`Airplane`**.
-3. Select Preset Geometry: **`Airplane with Dual Ailerons and Flaps`**.
-4. Verify:
-   - Servo 3 (Right Aileron) -> Output S3
-   - Servo 4 (Left Aileron) -> Output S4
-   - Servo 5 (Elevator) -> Output S5
-   - Servo 6 (Rudder) -> Output S6
-   - Servo 7 (Flaps) -> Output S7
-
-### 8.3 Flight Modes Assignment
-Navigate to **Modes** tab and set up switch logical ranges:
-
-```
-  CH5 (AUX1) [SF Switch]: ARM
-  [--- 1000us ---]===================[ 2000us ARM ]
-
-  CH7 (AUX3) [SA Switch]: FLIGHT MODES
-  [ 1000us: MANUAL ]-----[ 1500us: ANGLE ]-----[ 2000us: HORIZON ]
-```
+**Checkpoint 5:** Clean, insulated XT60 joints; polarity confirmed; ESC amperage/connector recorded (VERIFY #2).
 
 ---
 
-## Phase 9: Center of Gravity (CG) & Pre-Flight Verification
+## Phase 6: Solder All Harnesses (bench)
 
-### 9.1 CG Balance Protocol
-1. Mark the factory CG target on the underside of both wings: **60mm (2.4 inches)** back from the leading edge of the wing root.
-2. Install wings, canopy, prop, and flight battery into battery tray.
-3. Flip the airplane **upside-down** and support it on two fingertips at the 60mm mark.
-4. Adjust battery position until the fuselage balances level with a slight 1°–2° nose-down pitch.
+**Wiring is a first-class deliverable.** Solder every data/power harness to the FC on the bench, **board unpowered** (USB out, battery out), before anything is mounted. Serial data lines **always cross** (TX↔RX). Leave a **1–2 inch service loop** on each harness so you can route and mount without strain.
 
-### 9.2 Control Surface Direction & Stabilization Check
-1. **Manual Mode Check**:
-   - Roll stick right -> Right Aileron goes UP, Left Aileron goes DOWN.
-   - Pitch stick back -> Elevator goes UP.
-   - Yaw stick right -> Rudder moves RIGHT.
-2. **Gyro Correction Check (ANGLE Mode)**:
-   - Switch to **ANGLE Mode**, pick up plane, tilt right wing down -> Right Aileron must automatically move DOWN to correct roll.
-   - Tilt nose down -> Elevator must automatically move UP to correct pitch.
+> [!NOTE]
+> **Wire colors:** the DJI O4 and MG90S are color-standardized (used below). The **RP3 CRSF pigtail and the M100 GPS pigtail colors are NOT standardized** across batches — **match those by pad silkscreen, not color.**
+
+### 6.1 Battery → FC VBAT / GND
+| From (battery/XT60) | Wire | To (FC pad) | Reason |
+| :--- | :--- | :--- | :--- |
+| Battery `+` | Red | **VBAT / B+** | Pack voltage to the FC power input & all internal BECs |
+| Battery `−` | Black | **GND** | Common ground / current return |
+
+**✅ How to verify:** Battery **out**, ohm-check VBAT↔GND — reads open/high, **not** 0 Ω (0 Ω means a solder-bridge short; fix before ever plugging in a pack).
+
+### 6.2 Avian ESC → S1 (signal + ground only) · Motor → ESC
+The Avian throttle lead is a 3-wire servo connector: **Signal (white/orange)**, **BEC + (red)**, **BEC − (brown/black)**.
+
+| From (ESC throttle lead) | Wire | To (FC) | Reason |
+| :--- | :--- | :--- | :--- |
+| Signal | White/Orange | **S1 signal** | INAV throttle PWM (1000–2000 µs) to the ESC |
+| BEC − (ground) | Brown/Black | **S1 ground (−)** | Shared signal ground — the ESC needs it to read the pulse |
+| **BEC + (red)** | Red | **LEAVE DISCONNECTED — insulate** | See warning |
+
+> [!WARNING]
+> **Leave the ESC red BEC wire disconnected and insulated.** The Avian BEC outputs **6 V minimum** (60A: 6 V/7.2 V; 80A: 6 V/7.4 V/8.4 V — *Avian manual p.4*). If it reaches the Vx rail it back-feeds the 6 V-max MG90S and fights the Vx BEC — the same class of power-rail conflict that melted the stock servos. The Avian manual independently warns **not to power the RC rail from a second source** while the throttle lead is live. Run **signal + ground only** to S1; INAV supplies its own current/voltage sensing, so you lose nothing.
+
+**Motor → ESC:** connect the three motor wires to the three ESC leads **in any order**. Spin direction is set (prop off) in Phase 9 — if wrong, **swap any two** wires (*Avian manual*).
+
+**✅ How to verify:** ESC red wire is capped/heat-shrunk and cannot touch any pad; motor bullets fully seated.
+
+### 6.3 RP3 Receiver → UART2 (CRSF)
+Match by pad (RP3 pads: `R T 5V gnd` — *RP3 manual*).
+
+| From (RP3 pad) | To (FC pad) | Reason |
+| :--- | :--- | :--- |
+| **T** (TX) | **RX2** | RX transmits stick/CRSF data to the FC (cross) |
+| **R** (RX) | **TX2** | FC sends telemetry back to the RX (cross) |
+| **5V** | **5V** | RP3 runs on 5 V; this pad is live on USB, so you can bind without a LiPo |
+| **GND** | **G** | Common ground |
+
+> [!IMPORTANT]
+> **SoftSerial on TX2 must be OFF** in INAV (you'll disable it in Phase 7). The board enables `SoftSerial_Tx1` on the TX2 pad by default (for SmartPort); with CRSF on UART2 it corrupts the link.
+
+**✅ How to verify:** Continuity RP3 `T`→FC `RX2` and RP3 `R`→FC `TX2` — confirm the **cross** (TX→TX is the #1 CRSF mistake). Functional stick test is Phase 7.
+
+### 6.4 HGLRC M100 GPS → UART3 (UBLOX 115200)
+GPS-only module — **no magnetometer, so there is NO compass/I²C wiring.** Match by pad (M100 pads: `RX TX 5V GND` — *M100 manual*).
+
+| From (GPS pad) | To (FC pad) | Reason |
+| :--- | :--- | :--- |
+| **TX** | **RX3** | GPS sends UBLOX position data to the FC (cross) |
+| **RX** | **TX3** | FC sends config to the GPS (cross) |
+| **5V** | **5V** | Module runs 3.3–5 V; use the FC 5 V BEC |
+| **GND** | **G** | Common ground |
+
+**✅ How to verify:** Continuity on the two crosses; identify the antenna's ceramic patch (goes up in Phase 9).
+
+### 6.5 DJI O4 Air Unit → UART1 (MSP DisplayPort)
+The 3-in-1 cable is 6 wires. **Colors are DJI-standard (confirmed, *DJI O4 manual p.10*):**
+
+| From (O4 wire) | Color | To (FC) | Reason |
+| :--- | :--- | :--- | :--- |
+| **VCC** | Red | **9V (filtered BEC)** | O4 power. Non-Pro O4 input range **3.7–13.2 V**, so 9 V is correct |
+| **GND (power)** | Black | **G** | Power ground |
+| **TX** (air-unit transmit) | **Grey** | **RX1** | O4 → FC OSD data (cross) |
+| **RX** (air-unit receive) | **White** | **TX1** | FC → O4 OSD data (cross) |
+| **GND (signal)** | Brown | **G** | Signal ground |
+| **S.Bus** | Yellow | **UNUSED — insulate** | RC comes from ELRS, not the O4 |
+
+> [!CAUTION]
+> **White and Grey are easy to reverse.** Per DJI's own table, **Grey is the air-unit TX (→ FC RX1)** and **White is the air-unit RX (→ FC TX1)**. Backwards = black OSD.
+
+> [!WARNING]
+> **DJI power comes only from the filtered 9V BEC — never raw VBAT.** Motor spikes on 4S can kill the video board. The O4 needs **≥10 W**; the Matek **9 V / 2 A = 18 W** satisfies it (*DJI O4 manual p.11*). Tape off the **Yellow SBUS** so it can't short.
+
+**✅ How to verify:** Continuity Grey→RX1 and White→TX1; Yellow insulated. Live 9 V check and OSD come in Phase 10.
+
+### 6.6 Servo leads → S3 / S4 / S5 / S6 / S7
+MG90S / SPMSA370 leads are **signal (orange), + (red), − (brown)**. If the servos won't reach the FC once mounted, add matched servo extensions now (solder + heat-shrink, or use locking connectors). Do **not** mount servos yet.
+
+| Surface | FC Output | Servo | Rail |
+| :--- | :--- | :--- | :--- |
+| Right Aileron | **S3** | MG90S | Vx (live) |
+| Left Aileron | **S4** | MG90S | Vx (live) |
+| Elevator | **S5** | SPMSA370 | Vx (via Phase 2 bridge) |
+| Rudder | **S6** | SPMSA370 | Vx (via Phase 2 bridge) |
+| Flaps (Y-harness) | **S7** | SPMSA370 ×2 | Vx (via Phase 2 bridge) |
+
+Ailerons run **independent lines** — the factory shared wing Y-bus for ailerons is bypassed (that shared rail is what thermally overloaded and destroyed the stock servos). Only the two flaps share their factory Y-harness on S7.
+
+**✅ How to verify:** Each 3-pin lead oriented so signal/+/− match the board rail; nothing plugged into the receiver; aileron lines independent of the flap bus.
+
+**Checkpoint 6:** Every harness soldered with a service loop; ESC red wire insulated; O4 Grey→RX1/White→TX1 with Yellow taped; both GPS/RX crosses continuity-checked; VBAT↔GND not shorted. Nothing powered yet.
 
 ---
 
-## Phase 10: Advanced Flight Tuning Profiles
+# PART D · FIRST CONFIG (before mounting)
 
-### 10.1 Aileron Differential Setup
-To counteract adverse yaw during bank turns:
-1. In INAV **Outputs** tab, adjust Servo 3 and Servo 4 travel limits so upward deflection is **100%** while downward deflection is restricted to **60-70%**.
+Do these two config phases now, while the FC is still loose and easy to reach over USB. You need the receiver working and the mixer set **before** you power servos to center them in Phase 9.
 
-### 10.2 Full-Wing Flaperons Setup
-To droop ailerons in sync with flaps for maximum STOL lift:
-1. In INAV **Mixer** tab, add a `Flap` input mix onto `Servo 3` and `Servo 4` with a weight of `30%`.
+## Phase 7: INAV Ports, CRSF Receiver & Bind
 
-### 10.3 Avian ESC Thrust Reversal Switch Setup
-To use motor reversal for ground air-braking:
-1. Map a transmitter switch to an open channel (e.g., CH8 / AUX4).
-2. Wire the Avian ESC reverse signal lead to FC pad **S8**.
-3. In INAV **Outputs**, assign channel pass-through for S8 to reverse motor rotation on touchdown.
+### 7.1 Ports
+**Ports** tab:
+- **UART2** → **Serial RX = ON**.
+- **UART1** → prepare for the DJI O4 (MSP / MSP DisplayPort — completed in Phase 10).
+- **UART3** → GPS (completed in Phase 11).
+- **Disable all SoftSerial / CPU-serial** options (kills the TX2-pad SoftSerial that fights CRSF). Save & Reboot.
+
+### 7.2 Receiver
+**Receiver** tab → Receiver Type **Serial (via UART)**, Provider **CRSF** → Save & Reboot.
+
+### 7.3 Bind the RP3
+Bind by **binding phrase** (same phrase in the ELRS Lua and RX firmware), or traditionally: power the TX **off**, **power-cycle the RX 3×** rapidly → LED **quick double-blink** = bind mode → power TX on → **`ExpressLRS.lua`** → **Bind** → solid RX LED = bound (*RP3 manual*).
+
+**✅ How to verify:** In the **Receiver** tab, sticks move CH1–4 **1000↔2000 µs** (center ~1500); `SF` toggles CH5 1000↔2000; `SE`/`SA` give three steps on CH6/CH7. No jitter. If sticks don't move, re-check the TX2↔RX2 cross (6.3).
+
+**Checkpoint 7:** Bound (solid LED); all channels correct; SoftSerial disabled.
+
+## Phase 8: Mixer & Servo Mapping
+
+1. **Mixer** tab → Platform **Airplane** → preset **`Airplane with Dual Ailerons and Flaps`**.
+2. Confirm output assignment matches the master map: Right Ail→S3, Left Ail→S4, Elevator→S5, Rudder→S6, Flaps→S7, Motor→S1.
+
+**✅ How to verify:** In the **Outputs** tab the servo outputs sit at **~1500 µs** neutral and the motor output sits at its disarmed **minimum**. (This neutral is what you'll center the servo horns against in Phase 9.)
+
+**Checkpoint 8:** Mixer preset applied; outputs mapped per the master map; neutral confirmed at 1500 µs.
+
+---
+
+# PART E · INSTALL IN THE AIRFRAME
+
+## Phase 9: Mount Every Component
+
+Now bring the electronics into the airframe. Work with the **prop off** throughout. Where a step powers the servo rail, you'll use the LiPo (prop off) — the ESC will beep; keep hands clear of the (prop-less) motor.
+
+### 9.1 Flight controller — orientation is critical
+1. Mount the FC on the fuselage **centerline**, as close to the CG as practical, on **vibration-damping tape** (or gel pads). Keep it flat/level with the airframe's normal flight attitude.
+2. **Orientation:** by default INAV expects the board **top-up with its arrow/USB reference pointing to the nose.** If you must mount it rotated (e.g., USB to the side for cable clearance), you **must** set the matching **Board Alignment** (yaw 90/180/270°) in INAV **Configuration** and re-verify the artificial horizon.
+3. Route the USB port so you can reach it with the canopy off. <!-- PHOTO: FC mounted on centerline, arrow toward nose, on damping tape -->
+
+**✅ How to verify:** In the **Setup** tab, pitching the *nose down* pitches the on-screen model nose-down, and *right-roll* rolls it right. If any axis is mirrored/swapped, fix Board Alignment now — **an inverted axis here flips the plane on takeoff.**
+
+### 9.2 Receiver (RP3) + diversity antennas
+1. Mount the RP3 body away from the ESC, motor, and power leads (foam tape or a small tray).
+2. Route the **two U.FL antennas apart** — roughly **perpendicular to each other**, their active tips clear of carbon, metal, battery, and the ESC. Separation is what makes diversity work.
+
+**✅ How to verify (Phase 13 link check confirms it fully):** Antennas are strain-relieved (U.FL connectors don't tug), tips exposed, not coiled against metal.
+
+### 9.3 GPS (M100)
+1. Mount **antenna (ceramic patch) facing up**, with a clear view of the sky, **away from the motor, ESC, and power leads** (*M100 manual*). A common spot is on the upper fuselage/turtledeck or a small mast.
+2. Secure flat so the patch stays level in cruise.
+
+**✅ How to verify:** Patch points at the sky; no power lead runs directly beneath it. First-fix test is Phase 11.
+
+### 9.4 DJI O4 Air Unit, camera & antennas
+1. Mount the **air-unit module in a ventilated spot** — it gets hot and enters low-power mode if it can't shed heat; **do not** bury it in a sealed bay (*DJI O4 manual §2*). Optional M2 damping balls reduce jello.
+2. Install the **camera the correct way up** (there is an up direction — follow the module's "this way up" marking); route the coax gently, no tight bends at its base.
+3. Mount the **two O4 antennas ≥5 cm** from the video/camera modules and from metal/carbon, tips extending **out of the airframe** and visible front and rear (*DJI O4 manual §2.2*).
+
+**✅ How to verify:** Air unit has airflow; camera is upright and level; antennas protrude clear of the foam. Live OSD verification is Phase 10.
+
+### 9.5 ESC & motor
+1. Mount the **ESC where it gets airflow** (near an intake/exhaust vent), on double-sided tape or hook-and-loop (*Avian manual, Installation & Wiring*). Keep it clear of the RX antennas.
+2. Confirm the **motor** is bolted to the X-mount (four **M3 × 6 mm** screws) and the cowl is secure. Motor leads reach the ESC with slack.
+
+**✅ How to verify — motor spin direction (prop OFF):** With the mixer set (Phase 8) and battery connected (**prop off**), briefly command a little throttle (disarmed motor-test in INAV, extreme care) — the outrunner bell should turn **counter-clockwise viewed from the front** for a standard tractor prop. If it spins the wrong way, disconnect power and **swap any two** motor-to-ESC wires, then re-check.
+
+### 9.6 Servos into wings/fuselage + linkage centering
+This is where servo horns get their neutral. Order matters:
+1. **Power the servos to neutral:** with servos plugged into S3–S7 (arms off), connect the LiPo (prop off) — INAV holds every output at **1500 µs**.
+2. **Meter the rail (⚠️ VERIFY #1):** with the Vx BEC live, measure the **S3 and S4 `+` pads → expect 6.0 V**, and confirm S5–S7 `+` pads also read 6.0 V (proves the Phase 2 bridge). See the summary flag at the end.
+3. **Set horns at 90°:** press each plastic horn onto its spline so the horn sits **90° to the pushrod / at the surface's neutral**, then tighten the center screw. <!-- PHOTO: aileron servo arm at 90° while powered -->
+4. **Mount servo bodies** into the foam wing pockets (ailerons on S3/S4, flaps on S7) and fuselage (elevator S5, rudder S6) with the factory screws / servo tape; confirm horns clear the foam through full travel.
+5. **Set linkage neutral:** with trims/sub-trims at zero and the surface's control horn set, adjust each pushrod (loosen the quick-connector/clevis, slide, re-tighten) so the **control surface sits exactly neutral** when the output is 1500 µs. Apply **blue thread-lock** to quick-connector screws.
+6. **Install the wing** onto the fuselage: insert the **wing joiner tube**, seat the wing connectors into the fuselage sockets, slide the leading edge into the saddle, and tighten the **M6 × 30 mm nylon wing screws.** **Do not crush the servo/LED wiring** as the wing seats (*airframe manual*).
+7. **Battery tray:** confirm the LiPo sits on hook-and-loop with straps, positioned near where CG (Phase 14) will want it; the hatch closes without pinching wires.
+
+**✅ How to verify:** At 1500 µs every surface is mechanically centered; full stick travel gives smooth, buzz-free deflection with no linkage flex or foam rub; wing screws tight; no pinched wires; hatch closes.
+
+**Checkpoint 9:** All components mounted and strain-relieved; FC orientation verified in the artificial horizon; **S3/S4 (and S5–S7) `+` pads read 6.0 V (⚠️ VERIFY #1)**; motor direction correct (prop off); surfaces centered at neutral; wing on; battery tray/hatch fit confirmed. **Disconnect the battery** before continuing.
+
+---
+
+# PART F · FULL CONFIGURATION
+
+## Phase 10: Accelerometer Calibration, Flight Modes & OSD
+
+### 10.1 Accelerometer 6-axis calibration
+Do this **with the FC in its final mounted orientation** (in the airframe).
+1. **Setup** tab → **Calibrate Accelerometer**.
+2. Follow the six positions — level, on back, left side, right side, nose up, nose down — holding each dead still on a flat surface.
+
+**✅ How to verify:** Set the plane level → the OSD/artificial horizon reads level. Lift one wing → horizon tilts the correct way.
+
+### 10.2 Flight modes
+**Modes** tab:
+- **ARM** on **AUX1 (CH5)** high (2000 µs) — the *only* arm control.
+- **CH7 (AUX3)** three ranges: **Manual** (no stabilization) / **Angle** (self-leveling) / **Horizon**. Place each switch position cleanly in one range.
+- Leave GPS/RTH modes unassigned until Phase 11 confirms a solid fix.
+
+**✅ How to verify:** In **Modes**, the mode boxes light as you flip `SF`/`SA`; INAV shows **ARMED** only with `SF` high and throttle low.
+
+### 10.3 DJI O4 OSD (MSP DisplayPort)
+1. **Ports** → **UART1** = **MSP** (115200); INAV renders the OSD to the O4 over **MSP DisplayPort**. (Confirm the exact label for your INAV version.)
+2. **OSD** tab → select **DisplayPort/Canvas** output; add: Battery Voltage, Current, Capacity (mAh), Home Direction & Distance, Altitude, Ground Speed, **Link Quality / RSSI dBm**, Flight Mode, and Arming/Failsafe warnings.
+3. **DJI Goggles N3** → enable **Canvas Mode**.
+
+**✅ How to verify (prop off):** Battery in → meter the **9 V pad ≈ 9 V**; O4 boots; the goggles show the INAV OSD with **live pack voltage** that tracks reality. Then disconnect the battery.
+
+**Checkpoint 10:** Accel calibrated (level = level); ARM on CH5, three modes on CH7; OSD live in the N3.
+
+## Phase 11: GPS Configuration & First Fix
+
+1. **Ports** → **UART3** = **GPS**, baud **115200**.
+2. **Configuration** (GPS section) → enable GPS, protocol **UBLOX**. **No compass** — this module has none; leave magnetometer disabled (INAV flies fixed-wing fine without a compass; add an external mag only if one is installed later). Save & Reboot.
+3. Take the aircraft **outside**, antenna to the sky, prop off, and wait.
+
+**✅ How to verify:** The **GPS** tab (or OSD sat count) reaches a **3D fix with a healthy sat count (target ≥ 8–10)** and a stable position; home sets. Only now consider assigning **RTH / Loiter** to a spare mode window (optional — a maiden is fine in Manual/Angle without them).
+
+**Checkpoint 11:** 3D fix acquired outdoors, sat count stable.
+
+## Phase 12: Control Directions, Throws & Advanced Mixes
+
+### 12.1 Direction check — MANUAL mode (view from behind, prop off)
+Confirm against the airframe manual (*Control Surface Direction, p.12*):
+- **Roll stick right →** right aileron **UP**, left aileron **DOWN** (banks right).
+- **Pitch stick back →** elevator **UP** (pitches up).
+- **Yaw stick right →** rudder **RIGHT** (yaws right).
+
+Any surface reversed → fix it **in INAV** (Outputs/Mixer servo **direction**), **not** in EdgeTX.
+
+### 12.2 Direction check — self-leveling (ANGLE mode)
+Switch to **Angle**, lift the plane, tilt it:
+- **Right wing down →** ailerons move to **roll left** (right aileron **DOWN**) to correct.
+- **Nose down →** elevator moves **UP** to correct.
+
+> [!WARNING]
+> A reversed manual surface and a reversed gyro correction are **two different faults.** If stabilization corrects the wrong way, the plane flips into the ground on takeoff. **Both** sub-checks must pass.
+
+### 12.3 Control throws (starting points)
+From the airframe manual (*Dual Rates & Control Throws*), set via INAV **Outputs** endpoints (rates/expo in the INAV **PID/Rates** profile — **not** EdgeTX):
+
+| Surface | High rate | Low rate | Expo |
+| :--- | :--- | :--- | :--- |
+| Aileron | ±33 mm | ±25 mm | ~10% hi / 5% lo |
+| Elevator | ±20 mm | ±15 mm | ~10% hi / 5% lo |
+| Rudder | ±30 mm | ±20 mm | ~10% hi / 5% lo |
+| Flaps | Half ▼20 mm | Full ▼35 mm | — |
+
+**Starting points, not facts** — trim after the maiden.
+
+### 12.4 Flaps + down-elevator compensation (CH6)
+1. Drive the **S7 flap** output from **RC CH6** (3-pos: up / half / full).
+2. Add flap-to-elevator compensation so the nose doesn't balloon: **~16% down-elevator at half, ~30% at full** (airframe manual), as an elevator mix component from the flap channel.
+
+**✅ How to verify:** Flip `SE`: flaps go up / half (~20 mm) / full (~35 mm), and the elevator adds a touch of down-trim as flaps deploy.
+
+### 12.5 Aileron differential (INAV-side)
+- **What:** up-going aileron travels more than down-going. **Do:** aileron **up = 100%**, **down = 60–70%** on S3/S4. **Trade-off:** counters adverse yaw; slight loss of peak roll rate.
+
+### 12.6 Flaperons (INAV-side)
+- **What:** both ailerons droop **down** with flaps for more lift. **Do:** add a **Flap** input to **S3/S4** (~30% down), tied to CH6. **Trade-off:** shorter landings but reduced roll authority and higher tip-stall risk in gusts. Keep droop modest for the maiden.
+
+### 12.7 Spoilerons (INAV-side, optional)
+- **What:** both ailerons raise **up** together on a switch to spoil lift for a steeper, slower approach. **Do:** add a channel-driven **up** offset to S3/S4 (opposite sign to flaperons). **Trade-off:** great glide-path control but momentarily reduces roll authority. Do **not** combine with flaperons on the same switch.
+
+> [!NOTE]
+> **Reverse thrust is not available and is intentionally omitted.** The Avian's twelve stick-programmable parameters (Aircraft Type, Brake Type, Brake Force, Voltage-Cutoff Type, LiPo Cells, Cutoff Voltage, BEC Voltage, Start-Up Mode, Timing, Motor Rotation, Freewheel, Factory Reset) contain **no reverse/3D mode** — Brake Type is only Disabled/Normal/Proportional, and Motor Rotation CW/CCW is a one-time spin-direction fix (*Avian manual*). Reverse exists only via Spektrum Smart-Throttle forward programming (needs a Spektrum Smart receiver this build lacks). **For a shorter rollout, program Proportional brake** on the Avian — it works over plain PWM.
+
+**Checkpoint 12:** Both direction sub-checks pass (manual *and* gyro); throws set; flaps + comp on CH6; any differential/flaperon/spoileron mixes are INAV-side with EdgeTX CH1–4 still at 100%.
+
+---
+
+# PART G · SAFETY & FLIGHT
+
+## Phase 13: ESC Calibration, Disarm, Failsafe & Link Checks
+
+**Prop OFF for all of Phase 13.**
+
+### 13.1 ESC throttle-endpoint calibration
+Teach the Avian INAV's 1000–2000 µs range (*Avian manual, ESC/Radio Calibration*):
+1. In INAV **Outputs**, confirm the motor (S1) idles at the disarmed **min** and reaches **2000 µs** at full throttle.
+2. ESC learn sequence: **full throttle first**, then connect battery → three ascending tones → two short tones (high point accepted) → within 5 s move to **throttle low** → tones report cell count → one long tone = done.
+3. Set Avian parameters (stick programming or SPMXCA200 box): **Aircraft Type = Airplane** (motor starts at ≥5% throttle), sensible LiPo-cell/cutoff. BEC voltage is irrelevant (BEC wire disconnected).
+
+> [!NOTE]
+> The Avian has its **own throttle-signal-loss cutoff (>0.25 s → motor off)** and thermal limits (reduces power at 110 °C, won't start above 70 °C). This **backstops** INAV failsafe — it does not replace it.
+
+### 13.2 Arm / disarm / throttle-cut
+1. **CH5 low = Disarmed** and INAV refuses to spin the motor.
+2. **CH5 high = Armed** only when throttle is low and the link is good.
+3. Practice a reliable **disarm** (CH5 low). **You will disarm before the prop goes on in Phase 15.**
+
+**✅ How to verify:** OSD shows DISARMED/ARMED correctly; a disarmed throttle command produces no motor output.
+
+### 13.3 INAV failsafe configuration
+1. **Failsafe** tab: set the ELRS/TX side to send **no pulses ("Cut")** on link loss so INAV *sees* RX loss (do **not** set "hold").
+2. INAV Stage 2 → **motor to min (drop)**, surfaces to gentle level/slight-climb. **RTH** is an option only with a **verified** GPS fix; for the maiden, **Drop/Land** is the safe default.
+3. Set the guard time; ensure **arming is blocked** while the RX is in failsafe.
+
+### 13.4 Failsafe bench test (mandatory — prop OFF)
+1. Prop **off**, battery in, armed on the bench.
+2. **Power off the transmitter.** Observe:
+   - Motor output commands **minimum / off**.
+   - Surfaces move to the configured failsafe attitude.
+   - INAV reports **RX LOSS / FAILSAFE** and **disarms** per your setting.
+3. Power the TX back on; confirm recovery and that you must **re-arm deliberately**.
+
+> [!WARNING]
+> A failsafe that is only *configured* but never *observed* is not a failsafe. Do not skip this physical test.
+
+### 13.5 ELRS link / range check & arming block
+1. **OSD/telemetry:** watch **LQ (Link Quality)** and **RSSI dBm** — ~100% LQ at rest beside the model.
+2. **Walk test:** a helper watches LQ while you walk ~50–100 m; LQ stays high and recovers. A deliberate low-power range check (10–25 mW) shows your margin.
+3. Confirm **arming is blocked on a poor/absent link** — INAV won't arm in RX-loss.
+
+**Checkpoint 13:** ESC calibrated (1000–2000 µs, Aircraft Type = Airplane); reliable disarm; **TX-off → motor min + failsafe attitude + auto-disarm** confirmed on the bench; LQ/RSSI healthy and readable in the goggles; arming blocked without a good link.
+
+## Phase 14: Center of Gravity Validation
+
+CG is the single most important pre-flight number. Get it wrong aft and the plane is uncontrollable; slightly nose-heavy is safe.
+
+> [!IMPORTANT]
+> **Install the battery and hatch, but do NOT arm the ESC while checking CG** (*airframe manual p.13*).
+
+1. **Mark the datum:** **60 mm ± 5 mm behind the wing leading edge at the root** (where the wing meets the fuselage), on both wings, **slats off** (this guide's baseline). Mark it on the underside so you can see it inverted. <!-- PHOTO: CG mark 60 mm behind LE at wing root -->
+2. **Set the aircraft up as it will fly:** battery installed and strapped, hatch/canopy on, prop on but **disarmed** (or prop off and note it's a few grams light at the nose), all electronics mounted.
+3. **Balance it:** flip the plane **upside-down** and support it on two fingertips (or a balance stand) exactly at the 60 mm marks.
+4. **Read the attitude:** the plane should hang **level to slightly nose-down**. 
+   - Tail hangs down (tail-heavy) → **slide the battery forward** and re-check. Aft CG is dangerous — never fly it tail-heavy.
+   - Steep nose-down (very nose-heavy) → slide the battery aft slightly, staying within 55–60 mm.
+5. **Lock it in:** mark the final battery position on the tray so it's repeatable every flight.
+
+**✅ How to verify:** At the 60 mm (±5) point the aircraft balances level-to-slightly-nose-down with the flight battery and hatch installed; the battery position is marked for repeatability.
+
+**Checkpoint 14:** CG within 55–65 mm, slightly nose-down, battery position marked.
+
+## Phase 15: Pre-Flight Go/No-Go & Maiden Flight
+
+### 15.1 Pre-Flight Go/No-Go Checklist
+Run every line. **Any "no" = do not fly.**
+
+- [ ] **CG** at 60 mm ± 5 mm (battery + hatch on, disarmed), slightly nose-down; battery position marked.
+- [ ] **Manual directions** correct: roll-right → RA up/LA down; pitch-back → elevator up; yaw-right → rudder right.
+- [ ] **Self-leveling (Angle)** corrections go the **right** way in both roll and pitch.
+- [ ] **Throws** at starting points; surfaces centered at neutral; horns clear foam; linkages tight (thread-locked).
+- [ ] **Vx = 6.0 V** confirmed on S3/S4 (and S5–S7); servos smooth, no buzzing at endpoints (⚠️ VERIFY #1).
+- [ ] **ESC** calibrated (1000–2000 µs), Aircraft Type = Airplane; **red BEC wire disconnected**; motor direction correct (verified prop-off).
+- [ ] **Battery** charged, secured with straps; XT60 seated; ESC amperage/connector recorded (⚠️ VERIFY #2).
+- [ ] **Link:** ELRS bound; LQ ~100% / RSSI healthy; arming blocked without link.
+- [ ] **Failsafe bench-tested:** TX-off → motor min + failsafe attitude + disarm.
+- [ ] **GPS** 3D fix if using GPS modes (optional for maiden).
+- [ ] **OSD** live (voltage, LQ, home, altitude).
+- [ ] **FC orientation** verified in the artificial horizon (level = level).
+- [ ] **Airframe:** wing screws tight, tail secure, gear firm, hatch latched, no loose wires.
+- [ ] **DISARM (CH5 low), then install the prop** (embossed numbers forward), tighten the nut, secure the spinner. Never install the prop armed.
+- [ ] **Field:** range/walk check passed; area clear of people; wind acceptable; you're flying into the wind.
+
+### 15.2 Maiden Flight
+1. **Mode:** launch in **Angle (self-leveling)** — it forgives trim errors. Save **Manual** for after it's trimmed.
+2. **Arm** (CH5) only with throttle low and LQ good. Announce "armed" and keep clear of the prop.
+3. **Takeoff (ROG):** into the wind, low rate. ~¾ throttle, a touch of **half flaps**, steer with rudder, gentle back-elevator to lift off. (Hand-launch, if used: level, firm, slightly nose-up, near-full throttle.)
+4. **Climb to a safe altitude (2–3 mistakes high)** before doing anything else.
+5. **Trim** at ~¾ throttle, flaps up: remove roll/pitch drift with small inputs (prefer INAV sub-trim/board-side later; keep the radio linear).
+6. **CG feel:** needs constant up-elevator and feels sluggish → a bit nose-heavy (safe); twitchy/porpoising in pitch → tail-heavy → **land and move the battery forward.**
+7. **Watch:** LQ/RSSI, pack voltage/mAh, motor temp behavior, any surface flutter. Keep it close and upwind.
+8. **Abort/recovery:** if it feels wrong — **reduce throttle, wings level, gentle climb, return.** On a link scare, failsafe will drop the motor and level the plane; don't fight it into the ground.
+9. **Landing:** into the wind, high-rate elevator available, deploy flaps for a slower approach, carry a little throttle, flare gently, hold slight up-elevator on rollout. Go around if the approach is ugly.
+10. **Post-flight:** **disconnect the battery first**, check servo/motor/ESC temps by hand, review OSD/DVR, log trims and final CG for next time.
+
+**Checkpoint 15:** A trimmed, controllable aircraft that arms/disarms reliably, fails safe on link loss, and lands intact. Refine throws, differential, flaperons, and PID/rates on later flights.
+
+---
+
+## Remaining VERIFY Flags (close by bench inspection)
+
+Only measuring/inspecting *your* hardware can close these two — everything else in this guide is verifiable with the step-level ✅ checks above.
+
+- ⚠️ **VERIFY #1 — S3/S4 Vx reading:** With the Vx BEC live (battery in, **prop off**, Phase 9.6), the **S3/S4 `+` pads must read 6.0 V** (and S5–S7 too). Confirms the ailerons sit on the Vx rail and the Vx2→Vx bridge worked. *How to close it:* multimeter DC-volts, black probe on a servo `−`/ground pad, red probe on the S3 then S4 `+` pad → expect 6.0 V.
+- ⚠️ **VERIFY #2 — physical ESC amperage & connectors:** Read the ESC case label (**60A SPMXAE1060** per airframe manual vs **80A** per prior notes) and inspect the actual **battery/ESC connectors** (stock IC3/EC3 vs datasheet IC5 vs this build's XT60), Phase 5. *How to close it:* read the printed model number on the ESC case and visually identify both mating connectors; record both in your parts list. Does not change wiring/config, but sets your true current headroom.

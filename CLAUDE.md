@@ -1,0 +1,108 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with content in this repository.
+
+## Project Overview
+
+TimberGuide is a technical build guide for converting an E-Flite Turbo Timber Evolution 1.5m to open-source flight hardware (INAV + ExpressLRS + DJI FPV). It is a documentation-only repository — no software build system, tests, or CI.
+
+**The deliverable is followed by a human working on a real aircraft.** A wrong pin, an inverted axis, a missing failsafe, or an over-specified voltage can destroy hardware or crash the plane. Correctness and safe ordering outrank completeness or polish. When a detail cannot be verified, flag it — never assert a confident guess.
+
+## Repository Structure
+
+- **`Turbo_Timber_ELRS_Master_Build_Guide.md`** — 10-phase step-by-step build guide (transmitter setup through advanced tuning)
+- **`Turbo_Timber_ELRS_Build_Log.md`** — Technical build diary documenting problems encountered and solutions
+- **`AGENTS.md`** — Component map of all electronic subsystems and their interconnections
+- **`manuals/`** — PDF reference manuals (aircraft, FC, servo, receiver, ESC). **Read these before writing any step whose value depends on a hardware spec (CG, servo voltage, ESC programming, BEC limits, RX pinout). Cite the specific manual.**
+
+## Source-of-Truth Precedence (read before resolving any conflict)
+
+When documents disagree, resolve in this order and make the winning value consistent everywhere:
+
+1. **Official manufacturer docs / firmware docs** (files in `manuals/`, MATEK/INAV/ExpressLRS/Spektrum/DJI official pages) — highest authority for any hardware or firmware fact.
+2. **`AGENTS.md`** — the canonical component + interconnect map for *this* build.
+3. **`Turbo_Timber_ELRS_Master_Build_Guide.md`** and **`Turbo_Timber_ELRS_Build_Log.md`** — procedural detail, but subordinate to the two above for factual claims.
+
+Do not silently pick one side of a contradiction. Reconcile it, apply the corrected value to all files, and note the change.
+
+## Accuracy Guardrails (the VERIFY protocol)
+
+These override the instinct to sound complete or confident.
+
+1. **Never invent version-specific details.** INAV CLI syntax, `resource`/timer/DMA and mixer/`smix`/servo assignments, sensor scales, INAV Configurator menu paths, EdgeTX menu paths, and ELRS packet rates / bind methods change between versions. For each, either base it on a cited source or mark it:
+   `⚠️ VERIFY: <claim> — <where to confirm it (manual/official page/CLI `help`)>`.
+2. **Never assert wiring, pinouts, or which rail powers a pad** unless it is in `AGENTS.md` or a cited pinout. If unknown, emit a VERIFY note pointing to the board pinout.
+3. **Prefer official sources and cite the page** when a step depends on it:
+   - MATEK F405-WING-V2: https://www.mateksys.com/?portfolio=f405-wing-v2
+   - INAV: https://github.com/iNavFlight/inav/wiki and in-app CLI `help`
+   - ExpressLRS: https://www.expresslrs.org/
+   - EdgeTX: https://edgetx.gitbook.io/ (+ Boxer manual)
+   - Spektrum Avian ESC + Airframe: official product pages / `manuals/`
+4. **State assumptions inline** ("assuming ailerons on S3/S4…").
+5. **Label starting points as starting points** — CG, PID/rates, servo endpoints, packet rate are tuning starting points, not facts.
+6. **A flagged gap is useful; a confident wrong command is dangerous.**
+
+## Board-Specific Known Issues Ledger (MATEK F405-WING-V2)
+
+Carry these forward in every relevant step. Do not "clean them up" into simpler-but-wrong claims.
+
+- **INAV minimum version:** The V2 uses ICM42688-P gyro + DPS310 baro. Older `MATEKF405SE` builds (6.0/7.0) failed to recognize them (connect-then-drop). Pin a known-good recent version and add `⚠️ VERIFY` on first-flash sensor detection. In CLI `status`, ICM42688-P may display as `ICM42605` (shared driver) — this is normal, not a fault.
+- **Servo power rail (CONFIRMED — MATEK F405-WING-V2 spec):** The `Vx2` pads on the **S5–S9** rails are dead pins; bridge `Vx2`→`Vx` to power S5–S9 from the built-in Vx BEC. **S3/S4 (ailerons) are on the Vx rail by default and do NOT need the bridge** — only S5–S9 do. Confirm before flight with a multimeter: with the Vx BEC active (battery in, prop off), the S3/S4 "+" pads read the set Vx voltage. (Source: mateksys.com F405-WING-V2 page; corroborated by F405-WMN/WSE family manuals showing S3–S6 servos on the Vx rail.)
+- **ESC BEC vs Vx conflict (CONFIRMED — do not omit):** MATEK warns *do not connect the ESC's onboard BEC output (red wire) to the Vx pad*, and the Avian manual independently warns not to feed the FC/RC rail from a second source while the ESC's throttle lead is powering it — same hazard from both sides. The Avian ESC's throttle lead carries its BEC (60A: 6V/7.2V; 80A: 6V/7.4V/8.4V), and that lead goes to S1. Run **only signal + ground** from the ESC to S1; leave the ESC's red (+) wire disconnected so its BEC cannot backfeed against the Vx BEC (a power-rail conflict in the same family as the original servo meltdown). This step must appear in the guide.
+- **Servo voltage (CONFIRMED ceiling):** The Vx BEC supports 5/6/7.2V. **Commit to ONE value** across all docs (currently 5V and 6V both appear). The MG90S datasheet confirms 4.8–6.0V (dead band 5µs, ~1.5ms neutral); the stock aileron/elevator/rudder/flap servos are Spektrum SPMSA370 9g metal-gear digital. **Never select 7.2V** — it will cook the MG90S. Pick 5.0V or 6.0V and cite it.
+- **CRSF vs SoftSerial on TX2:** SoftSerial is enabled on the TX2 pad by default (for SmartPort). With the RP3 running **CRSF on UART2**, SoftSerial/CPU-serial must be disabled in INAV, or the link misbehaves. Keep this as an explicit rule with its reason, not a silent step.
+- **Sensor scales (CONFIRMED — MATEK F405-WING-V2 spec):** INAV battery voltage divider scale = **1100**; INAV current-sensor scale = **150** (for the V2's 220A sensor). Both match the guide — keep them. Guard: the *original* F405-WING (v1) used current scale **317**, not 150, so do not copy scale values from any older F405-WING reference. Fine-tune current scale against a known load if precise mAh tracking matters.
+- **Avian reverse thrust (RESOLVED — not available; do not include):** The real Spektrum Avian manual lists the ESC's twelve programmable parameters (Aircraft Type, Brake Type, Brake Force, Voltage-Cutoff Type, LiPo Cells, Cutoff Voltage, BEC Voltage, Start-Up Mode, Timing, Motor Rotation CW/CCW, Freewheel, Factory Reset). **There is NO reverse/bidirectional/3D throttle mode.** Brake Type is only Disabled / Normal / Proportional (braking, not reverse); Motor Rotation CW/CCW is a one-time spin-direction fix, not in-flight reverse. Reverse thrust exists only through the Spektrum TX's Smart-Throttle forward-programming ("Avian Prog"), which needs a Spektrum Smart receiver — this build has none. So on INAV/ELRS/PWM, reverse is impossible. **Delete the reverse-thrust phase (Phase 10.3) and the S8 wire.** Achievable STOL-rollout alternative to offer instead: program **Proportional brake** (or Normal brake + Brake Force 1–7) via stick or SPMXCA200 box — this works over plain PWM.
+
+## Confirmed Component Wiring & Specs (from `manuals/` — use these verbatim)
+
+These are settled against the uploaded manuals. Use them as-is; do not re-flag.
+
+- **RP3 receiver → UART2 (CRSF):** RP3 pads are R(RX)/T(TX)/5V/GND, 5V input, ExpressLRS v3, CRSF. Serial crosses: RP3 **T → FC RX2**, RP3 **R → FC TX2**, 5V→5V, GND→G. Bind via binding phrase, or traditional: power TX off, power-cycle RX 3× → double-blink = bind mode → BIND in the ELRS Lua.
+- **HGLRC M100 GPS → UART3 (UBLOX 115200):** This module is **GPS-only — no magnetometer/compass**, so there is NO compass/I2C wiring (do not invent one; INAV runs without a compass or with an external mag only if one is added later). Pads: RX/TX/5V/GND (+PPS, unused). Crosses: GPS **TX → FC RX3**, GPS **RX → FC TX3**, 5V→5V (FC 5V BEC), GND→G. Mount **antenna facing up**, away from power leads.
+- **DJI O4 Air Unit → UART1 (MSP DisplayPort):** 3-in-1 cable is 6 wires: Red=VCC, Black=GND(power), White=air-unit RX, Grey=air-unit TX, Brown=GND(signal), Yellow=SBUS. **CORRECTION — the current guide has White/Grey reversed.** Per DJI, serial crosses: **Grey (O4 TX) → FC RX1**, **White (O4 RX) → FC TX1**, Red→9V BEC, Black+Brown→G. **Yellow SBUS is UNUSED here** (RC comes from ELRS, not the O4) — insulate it. Set UART1 to MSP + DisplayPort. Input range (non-Pro O4) is 3.7–13.2V, so the 9V BEC is correct; O4 needs ≥10W BEC and the Matek 9V/2A (18W) satisfies it.
+- **Avian ESC throttle lead → S1:** lead is Signal (white/orange) / BEC+ (red) / BEC− (brown/black). Wire **Signal → S1 signal, ground → S1 ground, and LEAVE the red BEC wire disconnected** (Avian BEC is 6V+ on both the 60A and 80A — must not backfeed the Vx rail or reach the 6V-max MG90S). Operational facts to build into the guide, from the Avian manual: set **Aircraft Type = Airplane** (motor starts at ≥5% throttle); calibrate throttle endpoints (TX full-throttle first, then connect battery, then throttle low within 5s) so the ESC learns INAV's 1000–2000µs range; the ESC has its **own throttle-signal-loss cutoff (>0.25s → motor off)**, which backstops INAV failsafe; thermal protection reduces power at 110°C and blocks start above 70°C. With a plain PWM signal (this build), the ESC runs normally but sends **no Smart telemetry** — RPM/current/voltage over the throttle wire needs a Spektrum Smart receiver, which this build doesn't have (use the FC's own current/voltage sensing instead).
+- **Airframe (Turbo Timber Evolution 1.5m):** CG = **60mm ± 5mm behind the wing leading edge at the root** (slats off), checked with battery + hatch on and ESC **not** armed. Motor BL10 800Kv, **14 poles** (telemetry pole count = 14). Control-throw starting points (INAV endpoints/rates): aileron ±33mm high / ±25mm low, elevator ±20/±15, rudder ±30/±20; flaps 20mm (half)/35mm (full) with ~16%/30% down-elevator compensation; expo ~10% high / 5% low. Directions (viewed from rear): roll-right → right aileron up / left down; pitch-back → elevator up; yaw-right → rudder right.
+
+## Verify Against the Physical Hardware (manuals conflict with the build)
+
+- **ESC amperage — 60A vs 80A (now low-stakes):** the Avian manual covers the whole family, so the guide works either way. The difference doesn't affect this build's wiring or config, because the ESC BEC is left disconnected and 4S is within both ranges (60A: 3–6S; 80A: 3–8S). It matters only for the parts list and current headroom: the build log measured ~50–55A at full throttle, which is near the 60A's continuous rating but comfortable for the 80A. Just record the ESC actually installed (check the case label) in the parts list.
+- **Battery/ESC connector:** the 80A datasheet lists dual **IC5** input, the airframe is stock **IC3/EC3**, and the build log describes an **XT60** retrofit. Confirm the actual connectors on the installed ESC and battery; don't trust the datasheet over the hardware.
+
+## Hard Safety Rules (learned from the build log — non-negotiable)
+
+- **CH5/AUX1 is the ELRS binary ARM channel only.** Never map servos or analog controls to CH5. (Mapping flaps to a CH5-driven pin caused the original servo meltdown.)
+- **Ailerons run independent lines**, bypassing the factory shared wing Y-bus, to avoid the shared-rail thermal overload that destroyed the stock servos.
+- **Propeller OFF** for all bench config and any step that can spin the motor.
+- **DJI O4 power comes only from the filtered 9V/12V BEC pad**, never raw VBAT (spike risk). Confirm the O4's accepted input range in `manuals/`.
+- **One battery wire cut/soldered at a time** during connector work (never both leads bare simultaneously).
+
+## Required Content the Guide Must Include (currently missing/thin)
+
+The guide must reach a *safe* test flight, so it must contain:
+
+- **INAV failsafe configuration AND a bench test of it** (verify actual motor/surface behavior on signal loss). Set failsafe on both INAV and the TX side.
+- **ELRS range/link-stats check** and confirmation that arming is blocked on a poor link.
+- **Arm/disarm verification** and a reliable disarm before any prop-on power-up.
+- **Pre-flight go/no-go checklist** (CG in range, directions correct in both manual and self-leveling, control throws, battery, link, failsafe).
+- **Maiden-flight procedure**: launch/trim/CG-feel guidance, what to watch, abort/recovery.
+
+## Key Hardware Architecture
+
+**Flight Controller**: MATEKSYS F405-WING-V2 running INAV (pin the exact version — see ledger).
+
+Servo outputs: S1=ESC, S3=Right Aileron, S4=Left Aileron, S5=Elevator, S6=Rudder, S7=Flaps (S2/S8 spare).
+
+Serial ports: UART1=DJI O4 (MSP DisplayPort; O4 Grey→RX1, O4 White→TX1), UART2=RP3 receiver (CRSF), UART3=GPS (UBLOX 115200, no compass).
+
+Power rails: 5V BEC (electronics), Vx BEC (servos — pin voltage), 9V/12V filtered BEC (DJI O4).
+
+Radio channels: CH1–4 sticks, CH5 ARM switch, CH6 flaps (3-pos), CH7 flight mode (3-pos).
+
+## Editing Conventions
+
+- Build guide phases are numbered sequentially (Phase 1–10); maintain this structure when adding content.
+- **Pin mappings, UART assignments, channel maps, servo voltage, and sensor scales must stay identical across all four documents.** A change in one is a change in all.
+- Use precise technical language — include units (µs, mAh, AWG, °C, mm) and specific part numbers.
+- Document failure modes and safety warnings inline where relevant.
+- When you change a factual value to reconcile a conflict, note what changed and why (and cite the source that settled it).

@@ -1,6 +1,6 @@
 # E-Flite Turbo Timber Evolution 1.5m & MATEKSYS F405-Wing-V2 Build Log
 
-This document contains the step-by-step technical log for transitioning an E-flite Turbo Timber Evolution 1.5m aircraft to an open-source architecture using a MATEKSYS F405-WING-V2 Flight Controller, a RadioMaster RP3 V2 ExpressLRS 2.4GHz Diversity Receiver, and a RadioMaster Boxer Crush transmitter.
+This document contains the step-by-step technical log for transitioning an E-flite Turbo Timber Evolution 1.5m aircraft to an open-source architecture using a MATEKSYS F405-WING-V2 Flight Controller, a RadioMaster RP3 V2 ExpressLRS 2.4GHz Diversity Receiver, and a RadioMaster Boxer (EdgeTX) transmitter.
 
 ---
 
@@ -85,7 +85,9 @@ The receiver completely bypasses standard independent PWM channels, running data
 *   **RP3 RX Pin** → **F405 Pad TX2** (Data Uplink Stick Matrix)
 
 ### Core Board Preparation & Modification:
-*   **Vx Servo Power Rail Bridge:** On the back side of the F405 board, you must completely bridge the **Vx2** and **Vx** copper pads using a bubble of solder. This connects the internal 5A adjustable voltage regulator to output pins **S5 through S9**, which power your heavy-duty flap, elevator, and rudder surfaces.
+*   **Vx Servo Power Rail Bridge:** On the back side of the F405 board, bridge the **Vx2** and **Vx** copper pads with a bubble of solder. This connects the internal 5A adjustable regulator to output pins **S5 through S9** (flap, elevator, rudder). **S3/S4 (ailerons) are already on the Vx rail and do NOT need the bridge** — confirm with a multimeter (Vx live, prop off): S3/S4 `+` pads read the set Vx voltage.
+*   **Vx Voltage — committed to 6.0V:** Set the Vx voltage-select jumper to **6.0V** (both the MG90S and the stock SPMSA370 servos are rated to 6.0V; MG90S datasheet 4.8–6.0V). **Never select 7.2V** — it cooks the MG90S. Use this one value everywhere.
+*   **ESC BEC isolation:** Run **signal + ground only** from the Avian throttle lead to S1; **leave the ESC red BEC wire (6V+) disconnected** so it cannot back-feed the Vx rail / 6V-max MG90S.
 
 ### Servo Mapping Layout (FC Rails S1–S7):
 All control lines plug directly into the dedicated PWM rails on the flight controller:
@@ -131,16 +133,15 @@ When using a flight controller, **EdgeTX travel limits, mixes, and direction set
 
 ---
 
-## 6. Symmetrical Control Surface Calibration (EdgeTX Travel Limits)
+## 6. Symmetrical Control Surface Calibration (INAV-Side — NOT EdgeTX)
 
-### The Role of Travel Limits in EdgeTX:
-Configured on your radio's **OUTPUTS** screen, Travel Limits act as absolute hardware safety walls. They restrict the signal pulse bounds so that no mix, trim, or stick movement can strain control rods or stall servos. This protects your new `MG90S` servos from over-traveling and burning your power harness again.
+> **Correction to earlier practice:** The flight controller is the mixer. **Aileron endpoints, sub-trim, differential, and direction are set in INAV on outputs S3/S4 — NOT in the EdgeTX OUTPUTS screen.** EdgeTX CH1–CH4 stay 100% linear with no mixes, expo, travel limits, or direction reversing. (Tuning aileron travel on the radio, or mapping a servo to the CH5/AUX1 arm channel, is exactly the class of mistake that melted the stock servos — see §1.)
 
-### Step-by-Step Calibration Protocol (For Independent Channels):
-1.  **Identify Targets:** Access the **OUTPUTS** screen on your Boxer radio. Navigate to your independent tracking lines.
-2.  **Right Aileron Tuning:** Highlight the right channel line. Deflect and hold your right stick fully to the **left**. Adjust the **Min** percentage downward until the surface drops smoothly without pushrod flexing or servo buzzing. Hold the stick fully to the **right**, and alter the **Max** percentage to establish a clean upward stroke.
-3.  **Left Aileron Tuning:** Highlight the left channel line. Hold your stick completely to the **left**. Adjust the **Min** percentage until the upward-traveling surface reaches peak deflection without binding the nylon hinges. Hold the stick fully to the **right** to balance the downward **Max** boundary.
-4.  **Direction Management:** If an aileron tracks backward during physical stick movements, highlight its **Direction** field on the same page and toggle it from `---` to `INV` (Inverted).
+### Step-by-Step Calibration Protocol (INAV):
+1.  **Endpoints:** In INAV **Outputs**, set each aileron's travel (S3/S4) so the surface reaches its intended physical deflection without pushrod flex or servo buzzing at the stops. Use the airframe throws as starting points (aileron ±33mm high / ±25mm low).
+2.  **Neutral:** Center each surface at 1500µs using the servo mid/sub-trim in INAV, not radio sub-trim.
+3.  **Direction:** If an aileron tracks backward, reverse it in the INAV **Outputs/Mixer** (servo direction) — never with EdgeTX `INV`.
+4.  **Differential (optional):** Restrict the down-going aileron to ~60–70% while keeping up at 100% to counter adverse yaw. Configured in INAV.
 
 ---
 
@@ -204,8 +205,6 @@ To prevent cutting lines too short or generating assembly errors, execute your b
 *   **Cons:** Substantially decreases raw rolling maneuverability and increases vulnerability to low-speed tip stalls in turbulent crosswinds.
 *   *Posed Consideration:* **Do you want to set up Flaperons so your independent ailerons can drop together with your main flaps?**
 
-### Avian ESC Thrust Reversal Mix
-*   **What it does:** Assigns a specialized transmitter toggle switch to digitally command the motor to reverse its rotational direction via the ESC line.
-*   **Pros:** Operates as a highly aggressive ground air-brake upon touchdown, dropping rollout distance to zero for extreme STOL operations.
-*   **Cons:** Induces instant spike-current loads across your ESC wiring and can crash the airframe if accidentally engaged while airborne.
-*   *Posed Consideration:* **Would you like help remapping your layout to support reverse thrust switching on your receiver profile?**
+### Short-Rollout Braking (Proportional Brake — reverse thrust is NOT available)
+*   **Reverse thrust is impossible on this build (resolved, do not pursue):** The real Avian manual lists twelve stick-programmable parameters (Aircraft Type, Brake Type, Brake Force, Voltage-Cutoff Type, LiPo Cells, Cutoff Voltage, BEC Voltage, Start-Up Mode, Timing, Motor Rotation CW/CCW, Freewheel, Factory Reset) — **there is no reverse/bidirectional/3D mode.** Brake Type is only Disabled/Normal/Proportional (braking, not reverse); Motor Rotation CW/CCW is a one-time spin-direction fix. Reverse exists only via Spektrum Smart-Throttle forward programming, which needs a Spektrum Smart receiver this build lacks. There is **no S8 reverse wire.**
+*   **Achievable alternative:** Program **Proportional brake** (or Normal brake + Brake Force 1–7) on the Avian via stick programming or an SPMXCA200 box — this shortens the STOL rollout and works over plain PWM.
