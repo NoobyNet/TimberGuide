@@ -33,10 +33,10 @@ Soldering iron (fine tip) + 60/40 rosin solder + flux · heat-shrink assortment 
 | **Battery** | Zeee 4S 3300 mAh 100C LiPo (XT60 retrofit) | Build log §3 |
 | **GPS** | HGLRC Mini M100 (M10, UBLOX 115200, **GPS-only, no compass**) | M100 manual |
 | **FPV** | DJI O4 Air Unit + DJI Goggles N3 | DJI O4 manual |
-| **Software** | INAV 8.0.x (**do not use 6.x/7.0**) + EdgeTX 2.8+ | — |
+| **Software** | INAV 9.1.1 (**do not use 6.x/7.0**) + EdgeTX 2.8+ | — |
 
 > [!IMPORTANT]
-> **Pin the INAV version.** The F405-WING-**V2** uses an **ICM42688-P** gyro and **DPS310** baro. Older `MATEKF405SE` builds (INAV 6.0/7.0) fail to detect these (connect, then drop). Flash a recent stable release — **INAV 8.0.x** is known-good; minimum **7.1**. In CLI `status` the ICM42688-P is reported as **`ICM42605`** (shared driver). **Normal, not a fault.**
+> **Pin the INAV version.** The F405-WING-**V2** uses an **ICM42688-P** gyro and **DPS310** baro. Older `MATEKF405SE` builds (INAV 6.0/7.0) fail to detect these (connect, then drop). This build is pinned to **INAV 9.1.1** (target `MATEKF405SE` is unchanged for 9.x); minimum **7.1**. In CLI `status` the ICM42688-P is reported as **`ICM42605`** (shared driver). **Normal, not a fault.**
 
 ### Master Pin / Port / Channel Map (identical across every project document)
 
@@ -81,6 +81,17 @@ Soldering iron (fine tip) + 60/40 rosin solder + flux · heat-shrink assortment 
 
 > [!CAUTION]
 > If any instruction — including older notes on this aircraft — tells you to trim aileron travel in EdgeTX or wire a servo to the RX, **reject it.** Leave EdgeTX CH1–4 at 100% and do the work in INAV.
+
+### Why only ONE aileron channel (CH1) for two independent aileron servos?
+
+This trips up almost everyone converting a Y-harness plane, so read it carefully. **"Independent aileron servos" and "independent aileron channels" are different layers:**
+
+- **Radio layer (EdgeTX → ELRS → FC):** the radio sends **one Roll command on CH1**. It does not know — and does not need to know — that there are two aileron servos. It just says "roll right, this much."
+- **FC layer (INAV mixer):** INAV takes that single Roll input and drives **two independent outputs, S3 and S4, in opposite directions** (one servo rule at **+100%**, the other at **−100%**). Because each aileron is now its own FC output instead of sharing a Y-lead, INAV can *additionally* apply per-aileron **differential, flaperon droop, spoileron, sub-trim, and endpoints** — none of which is possible on a shared Y-bus.
+
+So **bypassing the factory aileron Y-harness buys you two independently drivable FC outputs, not two radio channels.** One Roll channel in, two mixed aileron outputs out — the FC does the split. If you instead sent *two* aileron channels from the radio, you'd be moving the mixing back into EdgeTX (and re-creating the exact class of setup that melted the stock servos). **A single CH1 for roll is correct.** The dual-output split is configured in **Phase 8**; per-aileron behavior in **Phase 12**.
+
+> The stock **flaps stay on their factory Y-harness on a single output (S7)** — both flap servos share one signal and droop together. Only the **ailerons** get independent outputs (S3/S4). This is why the channel map shows one aileron channel and one flap channel, yet the wiring uses two aileron outputs and one flap output.
 
 ---
 
@@ -191,17 +202,24 @@ The F405-WING-V2 isolates clean 5 V logic from "dirty" servo power. The servo ra
 Flash before wiring, while the **BOOT** button and USB-C port are easy to reach. **USB only — no battery.**
 
 ### 3.1 Configurator & (macOS) permissions
-1. Install **INAV Configurator** for the 8.x firmware line.
+1. Install **INAV Configurator** matching the firmware line (use the **9.x** Configurator for INAV 9.1.1 — the Configurator major version should match the firmware).
 2. macOS only: clear quarantine — `sudo xattr -rd com.apple.quarantine /Applications/iNav\ Configurator.app` — then *System Settings → Privacy & Security → "Allow accessories to connect" → Always*. Confirm a serial path with `ls /dev/cu.usb*`.
 
 ### 3.2 DFU & flash
 1. Hold the board's **BOOT** button, insert USB-C, release. The Configurator's top-right shows **DFU**.
 2. **Firmware Flasher** (bottom-left of the welcome screen, *before* Connect).
-3. Target **`MATEKF405SE`**, firmware **INAV 8.0.x**, **Full Chip Erase = ON**. Load Firmware (Online) → Flash.
+3. Target **`MATEKF405SE`**, firmware **INAV 9.1.1**, **Full Chip Erase = ON**. Load Firmware (Online) → Flash.
 
-**✅ How to verify:** Reconnect in normal serial mode. On the **Setup** tab the 3D aircraft model tracks board motion (gyro/accel alive) and a **baro** is listed. In the **CLI**, type `status` — the gyro may read **`ICM42605`** (that is the ICM42688-P; normal). If sensors are missing you are on too-old firmware — reflash a newer 8.x build (do **not** drop to 6.x/7.0).
+**✅ How to verify:** Reconnect in normal serial mode. On the **Setup** tab the 3D aircraft model tracks board motion (gyro/accel alive) and a **baro** is listed. In the **CLI**, type `status` — the gyro may read **`ICM42605`** (that is the ICM42688-P; normal). If sensors are missing you are on too-old firmware — reflash INAV 9.1.1 (do **not** drop to 6.x/7.0).
 
-**Checkpoint 3:** INAV 8.0.x on `MATEKF405SE`; Setup responds to motion; baro present.
+> [!NOTE]
+> **What's different on INAV 9.1.1 (handled in the phases below):**
+> - **Flexible motor/servo output allocation** (9.0) — the preset may put functions on different physical outputs than older INAV, so you **verify/assign function→output** in the Outputs tab (Phase 8.2), prop-off, before first power-up.
+> - **DJI OSD via a `VTX (MSP + DisplayPort)` peripheral** (not the plain MSP toggle) + a DJI **HD** video system (Phase 10.3).
+> - **GPS preset system with M8/M9/M10 auto-detection** — use the **M10** preset for the M100 (Phase 11); the default `gps_ublox_nav_hz` is now 8 Hz.
+> - Configurator major version should match firmware — use the **9.x Configurator** with INAV 9.1.1.
+
+**Checkpoint 3:** INAV 9.1.1 on `MATEKF405SE`; Setup responds to motion; baro present.
 
 ---
 
@@ -377,10 +395,13 @@ Do these two config phases now, while the FC is still loose and easy to reach ov
 
 ### 7.1 Ports
 **Ports** tab:
-- **UART2** → **Serial RX = ON**.
-- **UART1** → prepare for the DJI O4 (MSP / MSP DisplayPort — completed in Phase 10).
-- **UART3** → GPS (completed in Phase 11).
+- **UART2** → **Serial RX = ON** (this is the CRSF receiver).
+- **UART1** → leave for now; in Phase 10 you'll set its **Peripheral** to the DJI OSD option (do **not** enable the plain MSP toggle here).
+- **UART3** → leave for now; set to **GPS** in Phase 11.
 - **Disable all SoftSerial / CPU-serial** options (kills the TX2-pad SoftSerial that fights CRSF). Save & Reboot.
+
+> [!NOTE]
+> **INAV 9 tip:** each function has one column — *Serial RX*, the *Configuration/MSP* toggle, and the *Peripheral* drop-down are independent. The receiver uses **Serial RX**; the DJI unit uses a **Peripheral** (Phase 10); the GPS uses a **Peripheral = GPS** (Phase 11). Don't set MSP on the receiver or DJI UARTs.
 
 ### 7.2 Receiver
 **Receiver** tab → Receiver Type **Serial (via UART)**, Provider **CRSF** → Save & Reboot.
@@ -392,14 +413,40 @@ Bind by **binding phrase** (same phrase in the ELRS Lua and RX firmware), or tra
 
 **Checkpoint 7:** Bound (solid LED); all channels correct; SoftSerial disabled.
 
-## Phase 8: Mixer & Servo Mapping
+## Phase 8: Mixer & Servo Mapping — Dual Ailerons + Flaps
 
-1. **Mixer** tab → Platform **Airplane** → preset **`Airplane with Dual Ailerons and Flaps`**.
-2. Confirm output assignment matches the master map: Right Ail→S3, Left Ail→S4, Elevator→S5, Rudder→S6, Flaps→S7, Motor→S1.
+This is where the single CH1 Roll input becomes two independent aileron outputs, and where the flap output is prepared. (Fine-tuning — directions, throws, differential, flaperons — happens in Phase 12 once linkages exist.)
 
-**✅ How to verify:** In the **Outputs** tab the servo outputs sit at **~1500 µs** neutral and the motor output sits at its disarmed **minimum**. (This neutral is what you'll center the servo horns against in Phase 9.)
+### 8.1 Apply the platform preset
+1. **Mixer** tab → Platform Type **Airplane** → preset **`Airplane with Dual Ailerons and Flaps`**. Save & Reboot.
+2. This auto-generates the **servo mixer rules** (the "smix"). For this build they should read like the table below. (INAV uses British spelling — **`Stabilised`** — and the exact input labels can vary slightly by version; confirm against your Configurator.)
 
-**Checkpoint 8:** Mixer preset applied; outputs mapped per the master map; neutral confirmed at 1500 µs.
+| Servo (surface) | Input source | Weight | Meaning |
+| :--- | :--- | :--- | :--- |
+| Right Aileron | **Stabilised Roll** | **+100** | Rolls one way |
+| Left Aileron | **Stabilised Roll** | **−100** | Rolls the opposite way (mirror) — this is the dual-aileron split |
+| Elevator | **Stabilised Pitch** | +100 | Pitch |
+| Rudder | **Stabilised Yaw** | +100 | Yaw |
+| Flaps | **RC Channel 6** | +100 | Driven by the CH6 flap switch (set in 8.3 / Phase 12.4) |
+
+> The two aileron rows are **the same input (Stabilised Roll) at opposite weights (+100 / −100)** — that is exactly how one Roll channel produces opposite deflection on two independent outputs. Do **not** add a second aileron *radio* channel.
+
+### 8.2 Map the rules to the correct physical pins (S3/S4/S5/S6/S7)
+Each function must land on the pin you actually wired. Our map: **S1 Motor · S3 Right Aileron · S4 Left Aileron · S5 Elevator · S6 Rudder · S7 Flaps.**
+
+> [!IMPORTANT]
+> **INAV 9 changed output allocation.** INAV 9.0 introduced **flexible motor/servo allocation**, and INAV 9.1's Configurator **corrected servo numbering** and expanded the **Outputs** tab. This means the default preset may assign functions to *different physical outputs than earlier INAV* — so you **must** verify (and, if needed, reassign) each function-to-output mapping in the **Outputs / Mixer** tab rather than assuming. Do this **prop-off, before first battery power-up.**
+
+1. In the **Outputs** tab, set/confirm each servo function targets its wired pin (Right Ail→S3, Left Ail→S4, Elevator→S5, Rudder→S6, Flaps→S7, Motor→S1). In INAV 9 you can assign the function to the output directly here.
+2. If a function comes out on the wrong pin, **reassign it in INAV** — do not re-solder unless a given output genuinely can't be remapped.
+3. **Physical proof** (done in Phase 9/12 once linkages exist): move each surface and confirm the *correct physical servo* responds. INAV's numbering being "right" on screen still has to match reality.
+
+### 8.3 Prepare the flap output
+The two stock flap servos share the factory **Y-harness on the single output S7**, so use **one** flap servo rule (not INAV's two mirrored flap outputs — if the preset added a second flap row, keep only the S7 one). Its input is **RC Channel 6**; throws and down-elevator compensation are set in Phase 12.4.
+
+**✅ How to verify:** In the **Outputs** tab all servo outputs sit at **~1500 µs** neutral and the motor output sits at its disarmed **minimum** (this neutral is what you center horns against in Phase 9). In the servo-mixer list you can see two aileron rows on Stabilised Roll at +100/−100, and one flap row on RC Channel 6.
+
+**Checkpoint 8:** Preset applied; two aileron outputs split from one Roll input (+100/−100); elevator/rudder/flap rules present; every function mapped to its correct physical pin (S3/S4/S5/S6/S7); neutral at 1500 µs.
 
 ---
 
@@ -476,24 +523,29 @@ Do this **with the FC in its final mounted orientation** (in the airframe).
 
 **✅ How to verify:** In **Modes**, the mode boxes light as you flip `SF`/`SA`; INAV shows **ARMED** only with `SF` high and throttle low.
 
-### 10.3 DJI O4 OSD (MSP DisplayPort)
-1. **Ports** → **UART1** = **MSP** (115200); INAV renders the OSD to the O4 over **MSP DisplayPort**. (Confirm the exact label for your INAV version.)
-2. **OSD** tab → select **DisplayPort/Canvas** output; add: Battery Voltage, Current, Capacity (mAh), Home Direction & Distance, Altitude, Ground Speed, **Link Quality / RSSI dBm**, Flight Mode, and Arming/Failsafe warnings.
-3. **DJI Goggles N3** → enable **Canvas Mode**.
+### 10.3 DJI O4 OSD — MSP DisplayPort (INAV 9 method)
+INAV's DJI setup is simpler than Betaflight — you do **not** flip the plain **MSP** toggle on the UART. Instead use the DisplayPort **peripheral** *(ref: INAV [DJI compatible OSD](https://github.com/iNavFlight/inav/blob/master/docs/DJI%20compatible%20OSD.md))*:
+1. **Ports** tab → on **UART1** (the O4's serial), set **Peripheral = `VTX (MSP + DisplayPort)`** (labeled "MSP DisplayPort" in some builds). Leave the *Configuration/MSP* column **off** for this UART. Save & Reboot. *(This one peripheral carries both MSP telemetry and the DisplayPort canvas.)*
+2. **OSD** tab → set the **Video System / Format** to the DJI **HD** canvas option — in INAV 9 this is **`DJIHDCOMPAT`** (use `DJI43COMPAT` if you prefer the 4:3 layout). If the goggles show a blank or mismatched layout, try the other DJI options — the correct one depends on your O4/N3 firmware. *(CLI equivalent: `set osd_video_system = DJIHDCOMPAT`.)*
+3. Place elements: Battery Voltage, Current, Capacity (mAh), Home Direction & Distance, Altitude, Ground Speed, **Link Quality / RSSI dBm**, Flight Mode, Timer, and Arming/Failsafe warnings. Save.
+4. **DJI Goggles N3** → enable **Canvas Mode**.
 
-**✅ How to verify (prop off):** Battery in → meter the **9 V pad ≈ 9 V**; O4 boots; the goggles show the INAV OSD with **live pack voltage** that tracks reality. Then disconnect the battery.
+**✅ How to verify (prop off):** Battery in → meter the **9 V pad ≈ 9 V**; the O4 boots; the goggles show the INAV OSD with **live pack voltage** that tracks reality and elements that aren't clipped off-screen (adjust video system if they are). Then disconnect the battery.
 
 **Checkpoint 10:** Accel calibrated (level = level); ARM on CH5, three modes on CH7; OSD live in the N3.
 
 ## Phase 11: GPS Configuration & First Fix
 
-1. **Ports** → **UART3** = **GPS**, baud **115200**.
-2. **Configuration** (GPS section) → enable GPS, protocol **UBLOX**. **No compass** — this module has none; leave magnetometer disabled (INAV flies fixed-wing fine without a compass; add an external mag only if one is installed later). Save & Reboot.
-3. Take the aircraft **outside**, antenna to the sky, prop off, and wait.
+The HGLRC M100 uses an **M10** chip. INAV **9.1** added a **GPS preset system that auto-detects the module type (M8 / M9 / M10)** and applies an optimized config — use it.
+
+1. **Ports** → **UART3** → set **Peripheral/Function = GPS**, baud **115200**. Save & Reboot.
+2. **Configuration** (GPS section) → enable GPS, protocol **UBLOX**. In INAV 9.1, let the **GPS preset auto-detect** the module and select the **M10** preset (or accept auto-detection). **No compass** — this module has none; leave magnetometer disabled (INAV flies fixed-wing fine without a compass; add an external mag only if one is installed later). Save & Reboot.
+   - *Note:* INAV 9.1 changed the default `gps_ublox_nav_hz` from 10 → **8 Hz** (more constellations tracked = better accuracy on M8/M9/M10). The M10 preset already sets sensible values — no manual change needed.
+3. Take the aircraft **outside**, antenna to the sky, prop off, and wait for the first fix (cold start can take a few minutes).
 
 **✅ How to verify:** The **GPS** tab (or OSD sat count) reaches a **3D fix with a healthy sat count (target ≥ 8–10)** and a stable position; home sets. Only now consider assigning **RTH / Loiter** to a spare mode window (optional — a maiden is fine in Manual/Angle without them).
 
-**Checkpoint 11:** 3D fix acquired outdoors, sat count stable.
+**Checkpoint 11:** M10 GPS preset applied and auto-detected; 3D fix acquired outdoors; sat count stable.
 
 ## Phase 12: Control Directions, Throws & Advanced Mixes
 
@@ -525,20 +577,31 @@ From the airframe manual (*Dual Rates & Control Throws*), set via INAV **Outputs
 
 **Starting points, not facts** — trim after the maiden.
 
-### 12.4 Flaps + down-elevator compensation (CH6)
-1. Drive the **S7 flap** output from **RC CH6** (3-pos: up / half / full).
-2. Add flap-to-elevator compensation so the nose doesn't balloon: **~16% down-elevator at half, ~30% at full** (airframe manual), as an elevator mix component from the flap channel.
+### 12.4 Flaps + down-elevator compensation (CH6) — full walkthrough
+The flap servo rule (S7 ← **RC Channel 6**) already exists from Phase 8.3. Now set its direction, its three positions, and the pitch compensation. *(Method follows the INAV servo mixer; see [INAV Fixed-Wing Guide](https://github.com/iNavFlight/inav/wiki/Fixed-Wing-Guide) and [mrd-rc "Adding Flaps in iNav"](https://www.mrd-rc.com/tutorials-tools-and-testing/flight-controller-therapy/adding-flaps-in-inav-the-best-way/).)*
 
-**✅ How to verify:** Flip `SE`: flaps go up / half (~20 mm) / full (~35 mm), and the elevator adds a touch of down-trim as flaps deploy.
+1. **Direction & one-way travel:** Flip `SE` to *flaps up* and confirm the surfaces sit **faired/neutral**; flip to *full* and confirm they go **down**, not up. If reversed, flip the sign of the flap rule's **weight** (e.g., +100 → −100). Flaps should deploy in **one direction only** (down); if your CH6 output swings both ways, use a radio curve on CH6 that outputs neutral at "up" and full at "down."
+2. **Set the three throws** at the flap servo output (endpoints), matching the airframe manual: **Up = 0 mm**, **Half ≈ 20 mm down**, **Full ≈ 35 mm down**. The 3-position switch (1000/1500/2000 µs) selects them.
+3. **Down-elevator compensation:** deploying flaps makes the nose balloon. Add a **second rule on the Elevator servo** with input **RC Channel 6** and a **small negative (down) weight**, so elevator adds down-trim as flaps extend. Start at the airframe manual's guidance: **~16% at half, ~30% at full** of the flap throw.
+   - **Refinement (recommended):** in **Angle/Horizon** the FC already holds pitch, so the comp is only needed in **Manual**. Gate the comp rule to Manual with a **Logic Condition** (e.g., "flight mode = Manual") on that mixer row, so it doesn't double-compensate in stabilised modes.
+
+**✅ How to verify:** Flip `SE` through up / half / full → flaps sit faired / ~20 mm / ~35 mm **down**; in Manual, the elevator adds a touch of **down** as flaps deploy (and does *not* in Angle if you gated it). Both flap surfaces move together and symmetrically (Y-harness).
 
 ### 12.5 Aileron differential (INAV-side)
-- **What:** up-going aileron travels more than down-going. **Do:** aileron **up = 100%**, **down = 60–70%** on S3/S4. **Trade-off:** counters adverse yaw; slight loss of peak roll rate.
+- **What:** the up-going aileron travels farther than the down-going one, to cancel adverse yaw.
+- **Do:** on the S3/S4 aileron outputs, set the throw **asymmetrically** — more travel in the **up** direction than **down** (via the output Min/Mid/Max so up ≈100% and down ≈60–70%). Apply the same asymmetry to both ailerons (mirrored) so left and right match.
+- **Trade-off:** cleaner turns (less yaw), slight loss of peak roll rate. Start subtle; tune after the maiden.
 
-### 12.6 Flaperons (INAV-side)
-- **What:** both ailerons droop **down** with flaps for more lift. **Do:** add a **Flap** input to **S3/S4** (~30% down), tied to CH6. **Trade-off:** shorter landings but reduced roll authority and higher tip-stall risk in gusts. Keep droop modest for the maiden.
+### 12.6 Flaperons (INAV-side, optional)
+- **What:** both ailerons droop **down** with the flaps for extra low-speed lift.
+- **Do:** add a rule to **each aileron output** (S3 and S4) with input **RC Channel 6** and a **small same-direction (down) weight** (~30% of flap throw) so both ailerons droop together while still mixing roll on top. (INAV also has a dedicated flaperon feature; the servo-mixer method above is explicit and version-stable.)
+- **Watch the travel budget:** each aileron already spends ~100% on roll — added droop shares that budget, so keep droop **modest** and confirm the surface never binds at combined roll+droop extremes.
+- **Trade-off:** shorter landings but reduced roll authority and higher tip-stall risk in gusts. Keep small for the maiden.
 
 ### 12.7 Spoilerons (INAV-side, optional)
-- **What:** both ailerons raise **up** together on a switch to spoil lift for a steeper, slower approach. **Do:** add a channel-driven **up** offset to S3/S4 (opposite sign to flaperons). **Trade-off:** great glide-path control but momentarily reduces roll authority. Do **not** combine with flaperons on the same switch.
+- **What:** both ailerons raise **up** together on a switch to spoil lift for a steeper, slower approach.
+- **Do:** same idea as flaperons but with an **up** (opposite-sign) offset added to S3/S4 from a spare AUX channel.
+- **Trade-off:** excellent glide-path control but momentarily reduces roll authority while deployed. **Do not** put flaperons and spoilerons on the same switch — they fight for the same travel.
 
 > [!NOTE]
 > **Reverse thrust is not available and is intentionally omitted.** The Avian's twelve stick-programmable parameters (Aircraft Type, Brake Type, Brake Force, Voltage-Cutoff Type, LiPo Cells, Cutoff Voltage, BEC Voltage, Start-Up Mode, Timing, Motor Rotation, Freewheel, Factory Reset) contain **no reverse/3D mode** — Brake Type is only Disabled/Normal/Proportional, and Motor Rotation CW/CCW is a one-time spin-direction fix (*Avian manual*). Reverse exists only via Spektrum Smart-Throttle forward programming (needs a Spektrum Smart receiver this build lacks). **For a shorter rollout, program Proportional brake** on the Avian — it works over plain PWM.
@@ -569,10 +632,11 @@ Teach the Avian INAV's 1000–2000 µs range (*Avian manual, ESC/Radio Calibrati
 
 **✅ How to verify:** OSD shows DISARMED/ARMED correctly; a disarmed throttle command produces no motor output.
 
-### 13.3 INAV failsafe configuration
-1. **Failsafe** tab: set the ELRS/TX side to send **no pulses ("Cut")** on link loss so INAV *sees* RX loss (do **not** set "hold").
-2. INAV Stage 2 → **motor to min (drop)**, surfaces to gentle level/slight-climb. **RTH** is an option only with a **verified** GPS fix; for the maiden, **Drop/Land** is the safe default.
-3. Set the guard time; ensure **arming is blocked** while the RX is in failsafe.
+### 13.3 INAV failsafe configuration (INAV 9 Failsafe tab)
+1. **ELRS/TX side first:** set the ExpressLRS failsafe to **"Cut" (no pulses)** so INAV actually *sees* RX loss — do **not** use "hold/last position." (Set in the ELRS Lua / receiver config.)
+2. **INAV Failsafe tab → Failsafe Procedure:** for the maiden choose **`LAND`** (fixed-wing controlled descent — throttle to the configured setting, surfaces to a gentle glide/turn) or **`DROP`** (motor off). Choose **`RTH`** only after you have a **verified, reliable GPS fix** and have already flown the plane.
+3. Set the **failsafe delay / guard time** short (≈0.5–1 s) and confirm the Stage-1 (throttle) behavior.
+4. Ensure **arming is blocked while the RX is in failsafe** — INAV will not arm without a valid link.
 
 ### 13.4 Failsafe bench test (mandatory — prop OFF)
 1. Prop **off**, battery in, armed on the bench.

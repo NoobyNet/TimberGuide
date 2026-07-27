@@ -14,7 +14,7 @@ Each component acts as a specialized node handling a specific domain of the airc
 ## 1. Central Flight Controller (The Brain)
 **MATEKSYS F405-WING-V2**
 *   **Role**: The primary processing unit managing flight stabilization, navigation, sensor data, and signal mixing.
-*   **Firmware**: INAV **8.0.x** (minimum 7.1; do **not** use 6.x/7.0 — they fail to detect the V2's ICM42688-P gyro + DPS310 baro). Target: `MATEKF405SE`. In CLI `status`, the ICM42688-P reads as `ICM42605` (shared driver) — normal.
+*   **Firmware**: INAV **9.1.1** (this build's pinned version; minimum 7.1 — do **not** use 6.x/7.0, which fail to detect the V2's ICM42688-P gyro + DPS310 baro). Target: `MATEKF405SE` (unchanged for 9.x). In CLI `status`, the ICM42688-P reads as `ICM42605` (shared driver) — normal.
 *   **Sensors**: Built-in ICM42688-P 6-axis gyro/accelerometer, DPS310 barometer, and 220A current sensor.
 *   **Sensor Scales**: Battery voltage divider = **1100**; current scale = **150** (V2's 220A sensor — not the original F405-WING's 317).
 *   **Power Hub**: Manages internal BECs (5V for electronics, 9V for FPV, and variable 5A `Vx` rail for servos).
