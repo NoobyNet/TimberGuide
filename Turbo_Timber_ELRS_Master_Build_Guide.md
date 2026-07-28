@@ -42,8 +42,8 @@ Soldering iron (fine tip) + 60/40 rosin solder + flux · heat-shrink assortment 
 
 | FC Resource | Connected To | Notes |
 | :--- | :--- | :--- |
-| **`+` / `−` (BAT/ESC) pads** | Zeee 4S LiPo via XT60 | Battery/ESC power pads, 9–30 V (3–6S); powers all internal BECs |
-| **S1** | Avian ESC throttle **signal + ground only** | ESC red BEC wire **left disconnected** |
+| **`+` / `−` (BAT/ESC) pads** | Battery **and** ESC power, via an XT60 pigtail soldered to the FC | Power hub; battery (female XT60) → pigtail → pads → ESC, through the current shunt; feeds all BECs |
+| **S1** | Avian ESC throttle **signal + ground only** | ESC power is on the BAT/ESC pads (above); red BEC wire **left disconnected** |
 | **S2** | *Spare* | — |
 | **S3** | Right Aileron (MG90S) | Vx rail (live by default) |
 | **S4** | Left Aileron (MG90S) | Vx rail (live by default) |
@@ -270,29 +270,44 @@ Then join the wing:
 
 # PART C · POWER & WIRING
 
-## Phase 5: Power System — XT60 Retrofit
+## Phase 5: Power System — Power Path & XT60
 
-Replace lossy adapter blocks with a direct **XT60** joint so the ~50–55 A full-throttle draw of the BL10/Avian on 4S runs through one low-resistance connection.
+### 5.1 How power flows (read first — the FC is the power hub)
+The MATEK `+`/`−` pads are labeled **BAT/ESC** because **both the battery and the ESC's thick power leads land on them.** The board joins them internally through its 0.25 mR current-sense shunt:
+
+```
+Battery ──(one XT60)──►  FC  +/−  (BAT/ESC pads)  ──►  ESC power leads ──► motor
+                              │  through the 0.25 mR current-sense shunt
+                              └─ feeds the 5V / Vx / 9V BECs
+```
+
+- There is exactly **one high-current plug in this build — the battery's XT60 — and it connects to the FC**, not to the ESC.
+- The **ESC's thick power leads solder directly to the FC's BAT/ESC pads** (done in Phase 6.1). No connector on the ESC power leads — hard-wiring them keeps high-current resistance to a minimum (the point of the retrofit).
+- Routing all motor current *through the FC* is what lets its onboard current sensor read motor draw (scale 150) — the reason this guide reads current / RPM / voltage from the **FC's own sensors**, not the ESC.
+
+> [!WARNING]
+> Do **not** plug the battery straight into the ESC. If motor current bypasses the FC, the FC's current sensor reads ~0 and the OSD current/mAh is useless — and you lose the single-point power hub.
 
 > [!NOTE]
-> **ESC identity (RESOLVED — was VERIFY #2).** The airframe manual (p.3) confirms the stock ESC is a **Spektrum Avian 60A Brushless Smart ESC, 3S–6S, IC3 connector (SPMXAE1060)**; this build has it **retrofitted to XT60**. (An earlier build note said "80A" — that was wrong; go by the manual and the `SPMXAE1060` case label.) 4S is within the 60A's 3–6S range; the build log measured ~50–55 A at full throttle, near the 60A's continuous rating — keep current headroom in mind, but no wiring/config change is needed (the ESC BEC is left disconnected regardless).
+> **ESC identity (RESOLVED — was VERIFY #2).** The airframe manual (p.3) confirms the stock ESC is a **Spektrum Avian 60A Brushless Smart ESC, 3S–6S, IC3 connector (SPMXAE1060)**; this build brings its power leads onto the FC's **BAT/ESC pads** (soldered, or via an XT60 on the FC power pigtail, Phase 5.2) — so ESC current runs through the FC's current shunt. (An earlier build note said "80A" — that was wrong; go by the manual and the `SPMXAE1060` case label.) 4S is within the 60A's 3–6S range; the build log measured ~50–55 A at full throttle, near the 60A's continuous rating — keep current headroom in mind, but no wiring/config change is needed (the ESC BEC is left disconnected regardless).
 
-### 5.1 Thermal parameters
-Iron **380–400 °C (715–750 °F)**; 60/40 rosin-core; ~3–4 s per joint on 12–14 AWG.
+### 5.2 Connectors (battery female XT60 · one male-XT60 FC power pigtail)
+- The **battery carries a female XT60** (recessed sockets — the safe convention for an always-live pack).
+- Build **one power pigtail** (short 12–14 AWG `+`/`−` leads) and **solder its tails to the FC's BAT/ESC pads.** On its input end fit a **male XT60** — the pack's female plug mates here. This is the one connector you plug and unplug.
+- **Bring the ESC's power leads onto the same FC BAT/ESC pads**, either by soldering them straight to the pads (fewest connectors, lowest resistance) or by adding a second XT60 to the pigtail that mates the ESC's connector (match its gender to your ESC). Either way, the ESC's current lands on the FC pads.
+- Net — the single power hub: **battery → pigtail (male XT60) → FC BAT/ESC pads → ESC**, all through the FC current shunt.
 
-### 5.2 One-wire-at-a-time isolation (mandatory)
-> [!WARNING]
-> **Never strip both battery leads at once** — a bare red and bare black simultaneously is a dead short across your tools.
+### 5.3 Soldering protocol for heavy leads (mandatory)
+- Iron **380–400 °C (715–750 °F)**; 60/40 rosin-core; ~3–4 s per joint on 12–14 AWG.
+- **One wire at a time on anything already attached to a battery:** never have `+` and `−` bare at once — a bridged red+black is a dead short.
+  1. Cut/strip **only the RED (+)** first; slide heat-shrink on; flux; pre-tin.
+  2. Pre-tin the XT60 cup; fuse; cool to a shiny joint; shrink **fully over the red joint before touching BLACK (−)**.
+  3. Repeat for **BLACK (−)**.
+- **Match polarity end-to-end:** on every XT60, `+` meets `+`. Meter each mated pair before the first plug-in — a reversed high-current joint is instant destruction.
 
-1. Cut **only the RED (+)** wire. Strip 5 mm, slide heat-shrink on, flux, pre-tin the strands.
-2. Pre-tin the XT60 male cup; fuse wire-to-cup with a brief bridge drop; let it cool to a shiny joint.
-3. Slide and shrink the heat-shrink **fully over the red joint before touching the BLACK (−) wire.**
-4. Repeat for **BLACK (−)**.
-5. Match polarity end-to-end so plugging in can never reverse polarity.
+**✅ How to verify:** Every heavy joint shiny and fully insulated; no exposed copper; across each mated XT60 the meter reads `+`↔`+` / `−`↔`−` and **no** `+`-to-`−` continuity.
 
-**✅ How to verify:** Both joints shiny and fully insulated; multimeter confirms XT60 `+`↔ battery `+`, `−`↔ `−`, and **no** continuity between `+` and `−`; no exposed copper.
-
-**Checkpoint 5:** Clean, insulated XT60 joints; polarity confirmed; ESC confirmed as Avian 60A (SPMXAE1060), stock IC3 → XT60 retrofit.
+**Checkpoint 5:** Battery on a female XT60; FC power pigtail built with a **male XT60** input for the battery, ready to solder to the FC BAT/ESC pads in 6.1; ESC power leads ready to land on those same pads; polarity matched everywhere; ESC = Avian 60A (SPMXAE1060).
 
 ---
 
@@ -303,17 +318,24 @@ Iron **380–400 °C (715–750 °F)**; 60/40 rosin-core; ~3–4 s per joint on 
 > [!NOTE]
 > **Wire colors:** the DJI O4 and MG90S are color-standardized (used below). The **RP3 CRSF pigtail and the M100 GPS pigtail colors are NOT standardized** across batches — **match those by pad silkscreen, not color.**
 
-### 6.1 Battery → FC `+` / `−` (BAT/ESC) pads
-| From (battery/XT60) | Wire | To (FC pad) | Reason |
+### 6.1 Solder the power pigtail → FC `+` / `−` (BAT/ESC) pads
+Solder the Phase-5 **power pigtail's** two heavy `+`/`−` tails to the FC's **BAT/ESC pads.** This makes the FC the power hub: the **battery** (via the pigtail's male XT60) and the **ESC** (its power leads soldered to these pads, or via a matching XT60 on the pigtail) both feed these pads. **The ESC's thick power leads go here — NOT to S1** (S1 gets only the thin signal lead, 6.2).
+
+| From | Wire | To (FC pad) | Reason |
 | :--- | :--- | :--- | :--- |
-| Battery `+` | Red | the **`+` (BAT/ESC) pad** | Pack voltage to the FC power input & all internal BECs |
-| Battery `−` | Black | the **`−` (BAT/ESC) pad** | Common ground / current return |
+| Pigtail `+` tail | Red (12–14 AWG) | the **`+` (BAT/ESC) pad** | Battery voltage in; the ESC draws from the same node through the current shunt |
+| Pigtail `−` tail | Black (12–14 AWG) | the **`−` (BAT/ESC) pad** | Common ground / current return |
 
-The `+`/`−` pads are the board's **Battery & ESC power pads**, rated **9–30 V DC (3–6S LiPo)**; the in-line **current sensor** here is a 0.25 mR shunt rated **100 A continuous / 220 A peak** (this build draws ~50–55 A, well inside it).
+The `+`/`−` pads are the board's **Battery & ESC power pads**, rated **9–30 V DC (3–6S LiPo)**; the in-line **current sensor** is a 0.25 mR shunt rated **100 A continuous / 220 A peak** (this build draws ~50–55 A, well inside it). Because both the battery and the ESC sit on these pads, the shunt sees motor current — the source of the OSD/telemetry current and mAh readings.
 
-**✅ How to verify:** Battery **out**, ohm-check the `+`↔`−` pads — reads open/high, **not** 0 Ω (0 Ω means a solder-bridge short; fix before ever plugging in a pack).
+> [!TIP]
+> Tin the FC pads first, then reflow each tinned tail onto them; keep the `+`/`−` tails short and equal. The board provides BAT/ESC pad positions for both a battery and an ESC lead — use them, or double the pigtail tail onto one pair.
+
+**✅ How to verify:** Nothing plugged in, ohm-check the FC `+`↔`−` pads — open/high, **not** 0 Ω (0 Ω = solder-bridge short; fix before any pack goes in). Later, with a charged pack (Phase 7+), the OSD shows sane pack voltage and a **non-zero current at part-throttle (prop off)** — proof the shunt sees ESC current.
 
 ### 6.2 Avian ESC → S1 (signal + ground only) · Motor → ESC
+The ESC's **thick power leads already went to the FC BAT/ESC pads (6.1).** Here you wire only its **thin throttle signal lead** to S1, and the motor.
+
 The Avian throttle lead is a standard 3-wire servo connector: **Signal**, **BEC + (center pin)**, **BEC −**. Typical colors are signal white/orange, BEC + red, BEC − brown/black, but **identify by connector position, not color** (colors vary by batch). The **center pin is the BEC + — that is the wire to leave disconnected.**
 
 | From (ESC throttle lead) | Wire | To (FC) | Reason |
@@ -391,7 +413,7 @@ Ailerons run **independent lines** — the factory shared wing Y-bus for aileron
 
 **✅ How to verify:** Each 3-pin lead oriented so signal/+/− match the board rail; nothing plugged into the receiver; aileron lines independent of the flap bus.
 
-**Checkpoint 6:** Every harness soldered with a service loop; ESC red wire insulated; O4 Grey→RX1/White→TX1 with Yellow taped; both GPS/RX crosses continuity-checked; battery `+`↔`−` not shorted. Nothing powered yet.
+**Checkpoint 6:** XT60 power pigtail soldered to the FC BAT/ESC pads with the ESC on the same node; every data harness soldered with a service loop; ESC red BEC wire insulated; O4 Grey→RX1/White→TX1 with Yellow taped; both GPS/RX crosses continuity-checked; FC `+`↔`−` not shorted. Nothing powered yet.
 
 ---
 

@@ -31,8 +31,9 @@ Each component acts as a specialized node handling a specific domain of the airc
 **Spektrum Avian 60A Brushless Smart ESC (SPMXAE1060, 3S–6S) & BL10 800Kv Motor (14-pole, EFLM17552)**
 *   **Role**: Translates INAV's 1000–2000µs throttle PWM into three-phase rotational power. **No reverse thrust** — the Avian's stick-programmable parameters have no reverse/3D mode (Brake Type is only Disabled/Normal/Proportional). For a shorter rollout use **Proportional brake** (works over plain PWM). Telemetry pole count = **14**.
 *   **Amperage/Connector (RESOLVED — airframe manual p.3)**: **Avian 60A (SPMXAE1060), 3S–6S, stock IC3 connector**, retrofitted to **XT60** on this build. (An earlier note said "80A" — wrong; go by the `SPMXAE1060` case label.) Build log measured ~50–55A full-throttle, near the 60A continuous rating — mind current headroom; no wiring/config change (ESC BEC disconnected).
-*   **Battery**: Zeee 4S 3300mAh 100C LiPo (XT60 retrofit — stock airframe is IC3/EC3; confirm actual connectors).
-*   **Interface**: Connected to FC output pin **S1** — **signal + ground only. The ESC's red BEC wire (6V+) is left disconnected** so it cannot back-feed the Vx rail / 6V-max MG90S. Motor: 3 wires any order; swap any two to reverse spin.
+*   **Battery**: Zeee 4S 3300mAh 100C LiPo on a **female XT60**. Plugs into a **male-XT60 power pigtail soldered to the FC's `+`/`−` (BAT/ESC) pads.**
+*   **Power path (FC is the hub)**: battery (female XT60) → male-XT60 pigtail → **FC BAT/ESC pads** → **ESC power leads** (soldered to the pads, or via a matching XT60 on the same pigtail). All motor current runs through the FC's 0.25mR shunt, so the FC current sensor reads it. Do NOT run the battery straight to the ESC.
+*   **Signal Interface**: ESC **throttle signal + ground only → FC S1**; **the ESC's red BEC wire (6V+) is left disconnected** so it cannot back-feed the Vx rail / 6V-max MG90S. Motor: 3 wires any order; swap any two to reverse spin.
 
 ## 4. Control Surface Actuators (The Limbs)
 **Miuxei MG90S & Factory Servos**

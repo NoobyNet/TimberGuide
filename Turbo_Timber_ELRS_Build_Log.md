@@ -33,6 +33,8 @@ Both aileron servos died simultaneously upon initial configuration with a standa
 
 ## 3. The Power System Upgrade: Battery Connector Redesign
 
+> **Final power topology (decided — the guide is the spec):** The FC is the power hub. The **battery uses a female XT60** and plugs into a **male-XT60 pigtail soldered to the FC's `+`/`−` (BAT/ESC) pads**; the **ESC's power leads land on those same FC pads** (soldered, or via a matching XT60 on the pigtail). This routes all motor current through the FC's 0.25mR current shunt so the FC current sensor reads it. **Do NOT plug the battery straight into the ESC** — that bypasses the shunt. Only the ESC's thin throttle signal lead goes to S1. (The older "battery male ↔ ESC female, direct" notes below are superseded by this.)
+
 ### Current Setup:
 *   **Battery:** Zeee 4S LiPo (3300mAh, 14.8V, 100C Soft Pack with T-Plug/Deans).
 *   **ESC Connection:** Female XT60 connector.
