@@ -42,7 +42,7 @@ Soldering iron (fine tip) + 60/40 rosin solder + flux · heat-shrink assortment 
 
 | FC Resource | Connected To | Notes |
 | :--- | :--- | :--- |
-| **VBAT / GND** | Zeee 4S LiPo via XT60 | Powers all internal BECs |
+| **`+` / `−` (BAT/ESC) pads** | Zeee 4S LiPo via XT60 | Battery/ESC power pads, 9–30 V (3–6S); powers all internal BECs |
 | **S1** | Avian ESC throttle **signal + ground only** | ESC red BEC wire **left disconnected** |
 | **S2** | *Spare* | — |
 | **S3** | Right Aileron (MG90S) | Vx rail (live by default) |
@@ -55,7 +55,7 @@ Soldering iron (fine tip) + 60/40 rosin solder + flux · heat-shrink assortment 
 | **UART3** (TX3/RX3) | HGLRC M100 GPS | UBLOX 115200 |
 | **Vx BEC** | Servo rail | **Set to 6.0 V** (Phase 2) |
 | **5V BEC** | RP3, GPS, FC logic | — |
-| **9V/12V BEC** (dedicated video BEC) | DJI O4 power | Never raw VBAT; use the 9 V setting |
+| **9V/12V BEC** (dedicated video BEC) | DJI O4 power | Never raw VBAT; **9 V default — leave the `12V` pad open** |
 
 | Radio Channel | Function | Detail |
 | :--- | :--- | :--- |
@@ -67,7 +67,7 @@ Soldering iron (fine tip) + 60/40 rosin solder + flux · heat-shrink assortment 
 | CH6 (AUX2) | Flaps | 3-position switch |
 | CH7 (AUX3) | Flight Mode | 3-position: Manual / Angle / Horizon |
 
-**Sensor scales (MATEK F405-WING-V2):** current scale = **150** (MATEK-confirmed for the V2's 220A sensor — *not* the original F405-WING's 317). Battery voltage divider = **1100** (the INAV `MATEKF405SE` target default — verify/trim against a known voltage with a multimeter).
+**Sensor scales (MATEK F405-WING-V2):** current scale = **150** (MATEK-confirmed for the V2's onboard current sensor — 0.25 mR shunt, 100 A continuous / 220 A peak; *not* the original F405-WING's 317). Battery voltage divider = **1100** (the INAV `MATEKF405SE` target default — verify/trim against a known voltage with a multimeter).
 
 ---
 
@@ -303,13 +303,15 @@ Iron **380–400 °C (715–750 °F)**; 60/40 rosin-core; ~3–4 s per joint on 
 > [!NOTE]
 > **Wire colors:** the DJI O4 and MG90S are color-standardized (used below). The **RP3 CRSF pigtail and the M100 GPS pigtail colors are NOT standardized** across batches — **match those by pad silkscreen, not color.**
 
-### 6.1 Battery → FC VBAT / GND
+### 6.1 Battery → FC `+` / `−` (BAT/ESC) pads
 | From (battery/XT60) | Wire | To (FC pad) | Reason |
 | :--- | :--- | :--- | :--- |
-| Battery `+` | Red | the FC's main **battery `+` input pad** (match the board silkscreen) | Pack voltage to the FC power input & all internal BECs |
-| Battery `−` | Black | **GND** | Common ground / current return |
+| Battery `+` | Red | the **`+` (BAT/ESC) pad** | Pack voltage to the FC power input & all internal BECs |
+| Battery `−` | Black | the **`−` (BAT/ESC) pad** | Common ground / current return |
 
-**✅ How to verify:** Battery **out**, ohm-check VBAT↔GND — reads open/high, **not** 0 Ω (0 Ω means a solder-bridge short; fix before ever plugging in a pack).
+The `+`/`−` pads are the board's **Battery & ESC power pads**, rated **9–30 V DC (3–6S LiPo)**; the in-line **current sensor** here is a 0.25 mR shunt rated **100 A continuous / 220 A peak** (this build draws ~50–55 A, well inside it).
+
+**✅ How to verify:** Battery **out**, ohm-check the `+`↔`−` pads — reads open/high, **not** 0 Ω (0 Ω means a solder-bridge short; fix before ever plugging in a pack).
 
 ### 6.2 Avian ESC → S1 (signal + ground only) · Motor → ESC
 The Avian throttle lead is a standard 3-wire servo connector: **Signal**, **BEC + (center pin)**, **BEC −**. Typical colors are signal white/orange, BEC + red, BEC − brown/black, but **identify by connector position, not color** (colors vary by batch). The **center pin is the BEC + — that is the wire to leave disconnected.**
@@ -359,7 +361,7 @@ The 3-in-1 cable is 6 wires. **Colors are DJI-standard (confirmed, *DJI O4 manua
 
 | From (O4 wire) | Color | To (FC) | Reason |
 | :--- | :--- | :--- | :--- |
-| **VCC** | Red | **9V/12V BEC** (set to 9 V) | O4 power. Non-Pro O4 input range **3.7–13.2 V**, so 9 V is correct |
+| **VCC** | Red | **video BEC output pad** (9 V) | O4 power. Non-Pro O4 input range **3.7–13.2 V**, so 9 V is correct |
 | **GND (power)** | Black | **G** | Power ground |
 | **TX** (air-unit transmit) | **Grey** | **RX1** | O4 → FC OSD data (cross) |
 | **RX** (air-unit receive) | **White** | **TX1** | FC → O4 OSD data (cross) |
@@ -370,7 +372,7 @@ The 3-in-1 cable is 6 wires. **Colors are DJI-standard (confirmed, *DJI O4 manua
 > **White and Grey are easy to reverse.** Per DJI's own table, **Grey is the air-unit TX (→ FC RX1)** and **White is the air-unit RX (→ FC TX1)**. Backwards = black OSD.
 
 > [!WARNING]
-> **DJI power comes only from the dedicated 9V/12V video BEC (set to 9 V) — never raw VBAT.** Motor spikes on 4S can kill the video board. The O4 needs **≥10 W**; the Matek **9 V / 2 A = 18 W** satisfies it (*DJI O4 manual p.11*). Tape off the **Yellow SBUS** so it can't short.
+> **DJI power comes only from the dedicated video BEC — never raw VBAT.** Motor spikes on 4S can kill the video board. This BEC **outputs 9 V by default; bridging the pad labeled `12V` selects 12 V.** For the O4, **leave the `12V` pad open (9 V)** — 9 V is within the O4's 3.7–13.2 V range and is what this build uses. The O4 needs **≥10 W**; the Matek **9 V / 2 A = 18 W** satisfies it (*DJI O4 manual p.11*). Tape off the **Yellow SBUS** so it can't short.
 
 **✅ How to verify:** Continuity Grey→RX1 and White→TX1; Yellow insulated. Live 9 V check and OSD come in Phase 10.
 
@@ -389,7 +391,7 @@ Ailerons run **independent lines** — the factory shared wing Y-bus for aileron
 
 **✅ How to verify:** Each 3-pin lead oriented so signal/+/− match the board rail; nothing plugged into the receiver; aileron lines independent of the flap bus.
 
-**Checkpoint 6:** Every harness soldered with a service loop; ESC red wire insulated; O4 Grey→RX1/White→TX1 with Yellow taped; both GPS/RX crosses continuity-checked; VBAT↔GND not shorted. Nothing powered yet.
+**Checkpoint 6:** Every harness soldered with a service loop; ESC red wire insulated; O4 Grey→RX1/White→TX1 with Yellow taped; both GPS/RX crosses continuity-checked; battery `+`↔`−` not shorted. Nothing powered yet.
 
 ---
 

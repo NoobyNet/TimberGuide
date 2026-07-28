@@ -16,7 +16,8 @@ Each component acts as a specialized node handling a specific domain of the airc
 *   **Role**: The primary processing unit managing flight stabilization, navigation, sensor data, and signal mixing.
 *   **Firmware**: INAV **9.1.1** (this build's pinned version; minimum 7.1 — do **not** use 6.x/7.0, which fail to detect the V2's ICM42688-P gyro + DPS310 baro). Target: `MATEKF405SE` (unchanged for 9.x). In CLI `status`, the ICM42688-P reads as `ICM42605` (shared driver) — normal.
 *   **Sensors**: Built-in ICM42688-P 6-axis gyro/accelerometer, DPS310 barometer, and 220A current sensor.
-*   **Sensor Scales**: current scale = **150** (MATEK-confirmed for the V2's 220A sensor — not the original F405-WING's 317); battery voltage divider = **1100** (INAV `MATEKF405SE` target default — trim against a known voltage).
+*   **Sensor Scales**: current scale = **150** (MATEK-confirmed; V2 current sensor = 0.25mR shunt, 100A continuous / 220A peak — not the original F405-WING's 317); battery voltage divider = **1100** (INAV `MATEKF405SE` target default — trim against a known voltage).
+*   **Battery/ESC power pads**: silkscreen **`+` / `−`** (marked `BAT/ESC`), input **9–30V DC (3–6S LiPo)**. *(Source: MATEK official pinout.)*
 *   **Power Hub**: Manages internal BECs (5V for electronics, 9V for FPV, and variable 5A `Vx` rail for servos).
 
 ## 2. RF Communication & Telemetry (The Datalink)
@@ -47,7 +48,7 @@ Each component acts as a specialized node handling a specific domain of the airc
 **DJI O4 Air Unit**
 *   **Role**: Captures onboard 4K video and transmits a low-latency 1080p digital FPV feed to the pilot.
 *   **Interface**: Wired to FC **UART1** (MSP DisplayPort) for INAV OSD. 3-in-1 cable: Red=VCC, Black=GND(pwr), **Grey (O4 TX) → FC RX1**, **White (O4 RX) → FC TX1**, Brown=GND(sig), **Yellow SBUS = UNUSED (insulate)** — RC comes from ELRS, not the O4.
-*   **Power**: Isolated from battery voltage spikes by running off the FC's dedicated **9V/12V video BEC set to 9V** (never raw VBAT). O4 input range 3.7–13.2V; needs ≥10W (Matek 9V/2A = 18W).
+*   **Power**: Isolated from battery voltage spikes by running off the FC's dedicated video BEC (never raw VBAT). This BEC is **9V by default; bridging the pad labeled `12V` selects 12V — leave `12V` OPEN for 9V.** O4 input range 3.7–13.2V; needs ≥10W (Matek 9V/2A = 18W).
 *   **Ground Station**: DJI Goggles N3.
 
 ## 6. Pilot Interface (The Commander)
