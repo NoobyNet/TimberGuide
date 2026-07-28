@@ -42,7 +42,7 @@ Soldering iron (fine tip) + 60/40 rosin solder + flux · heat-shrink assortment 
 
 | FC Resource | Connected To | Notes |
 | :--- | :--- | :--- |
-| **`+` / `−` (BAT/ESC) pads** | Battery **and** ESC power, via an XT60 pigtail soldered to the FC | Power hub; battery (female XT60) → pigtail → pads → ESC, through the current shunt; feeds all BECs |
+| **`+` / `−` (BAT/ESC) pads** | Battery **and** ESC power, via an XT60 pigtail soldered to the FC | Power hub; pack voltage into the FC and its internal BECs; the shunt measures the **ESC leg** (motor current) |
 | **S1** | Avian ESC throttle **signal + ground only** | ESC power is on the BAT/ESC pads (above); red BEC wire **left disconnected** |
 | **S2** | *Spare* | — |
 | **S3** | Right Aileron (MG90S) | Vx rail (live by default) |
@@ -276,9 +276,8 @@ Then join the wing:
 The MATEK `+`/`−` pads are labeled **BAT/ESC** because **both the battery and the ESC's thick power leads land on them.** The board joins them internally through its 0.25 mR current-sense shunt:
 
 ```
-Battery ──(one XT60)──►  FC  +/−  (BAT/ESC pads)  ──►  ESC power leads ──► motor
-                              │  through the 0.25 mR current-sense shunt
-                              └─ feeds the 5V / Vx / 9V BECs
+Battery ─(one XT60)─►  FC  +/−  (BAT/ESC pads)  ─[0.25 mR shunt]─►  ESC power leads ─► motor
+                            └─ pack voltage also powers the FC and its 5V / Vx / 9V BECs (tapped at BAT+)
 ```
 
 - There is exactly **one high-current plug in this build — the battery's XT60 — and it connects to the FC**, not to the ESC.
@@ -323,10 +322,10 @@ Solder the Phase-5 **power pigtail's** two heavy `+`/`−` tails to the FC's **B
 
 | From | Wire | To (FC pad) | Reason |
 | :--- | :--- | :--- | :--- |
-| Pigtail `+` tail | Red (12–14 AWG) | the **`+` (BAT/ESC) pad** | Battery voltage in; the ESC draws from the same node through the current shunt |
+| Pigtail `+` tail | Red (12–14 AWG) | the **`+` (BAT/ESC) pad** | Pack voltage in (feeds the FC + its BECs); the ESC leg passes through the shunt — the measured current |
 | Pigtail `−` tail | Black (12–14 AWG) | the **`−` (BAT/ESC) pad** | Common ground / current return |
 
-The `+`/`−` pads are the board's **Battery & ESC power pads**, rated **9–30 V DC (3–6S LiPo)**; the in-line **current sensor** is a 0.25 mR shunt rated **100 A continuous / 220 A peak** (this build draws ~50–55 A, well inside it). Because both the battery and the ESC sit on these pads, the shunt sees motor current — the source of the OSD/telemetry current and mAh readings.
+The `+`/`−` pads are the board's **Battery & ESC power pads**, rated **9–30 V DC (3–6S LiPo)**; the in-line **current sensor** is a 0.25 mR shunt rated **100 A continuous / 220 A peak** (this build draws ~50–55 A, well inside it). Because the ESC feeds from these pads through the shunt, the shunt measures the **ESC leg** (motor current) — the source of the OSD/telemetry current and mAh readings. (The FC's own electronics/BEC draw taps at BAT+ and is not included in that figure.)
 
 > [!TIP]
 > Tin the FC pads first, then reflow each tinned tail onto them; keep the `+`/`−` tails short and equal. The board provides BAT/ESC pad positions for both a battery and an ESC lead — use them, or double the pigtail tail onto one pair.
