@@ -86,7 +86,7 @@ The receiver completely bypasses standard independent PWM channels, running data
 
 ### Core Board Preparation & Modification:
 *   **Vx Servo Power Rail Bridge:** On the back side of the F405 board, bridge the **Vx2** and **Vx** copper pads with a bubble of solder. This connects the internal 5A adjustable regulator to output pins **S5 through S9** (flap, elevator, rudder). **S3/S4 (ailerons) are already on the Vx rail and do NOT need the bridge** — confirm with a multimeter (Vx live, prop off): S3/S4 `+` pads read the set Vx voltage.
-*   **Vx Voltage — committed to 6.0V:** Set the Vx voltage-select jumper to **6.0V** (both the MG90S and the stock SPMSA370 servos are rated to 6.0V; MG90S datasheet 4.8–6.0V). **Never select 7.2V** — it cooks the MG90S. Use this one value everywhere.
+*   **Vx Voltage — committed to 6.0V:** The Vx BEC is **5V by default**; to get 6.0V, **bridge only the `6V` solder pad** (one of two voltage pads labeled `6V` / `7.2`, located separately from the servo-rail `Vx2`/`Vx` pads — identify by silkscreen). There is no `5V` pad to remove. **Leave `7.2` open; never bridge it** — it cooks the MG90S. Both the MG90S and stock SPMSA370 servos are rated to 6.0V (MG90S datasheet 4.8–6.0V). Use this one value everywhere.
 *   **ESC BEC isolation:** Run **signal + ground only** from the Avian throttle lead to S1; **leave the ESC red BEC wire (6V+) disconnected** so it cannot back-feed the Vx rail / 6V-max MG90S.
 
 ### Servo Mapping Layout (FC Rails S1–S7):

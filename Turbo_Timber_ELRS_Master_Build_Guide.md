@@ -187,13 +187,19 @@ The F405-WING-V2 isolates clean 5 V logic from "dirty" servo power. The servo ra
 **This build commits to Vx = 6.0 V everywhere.** The MG90S is rated **4.8–6.0 V** (2.2 kgf·cm / 0.08 s·60° at 6 V vs 1.8 kgf·cm / 0.1 s·60° at 4.8 V — *MG90S datasheet*); 6.0 V gives the torque/speed the big STOL ailerons and flaps need to fight wind without stalling. The stock SPMSA370 digital servos are likewise rated to 6.0 V.
 
 > [!WARNING]
-> **Never select 7.2 V** — it cooks the MG90S instantly. The Vx BEC offers 5 / 6 / 7.2 V — pick **6.0 V**.
+> **Never bridge the `7.2` pad** — 7.2 V cooks the MG90S instantly.
 
-1. Near the `Vx/Vx2` pads, find the voltage-select jumper (`5V` / mid / `6V`/`7V2`). A factory bridge ties the middle pad to `5V`.
-2. Wipe away the `5V` bridge and re-bridge the middle pad to **`6V`**.
-3. *If your board batch exposes only `5V / 7.2V` (no `6V` pad):* **leave it at 5 V** — do **not** choose 7.2 V. Then use 5.0 V consistently everywhere below and note the change. (Default for this guide is 6.0 V.)
+**How Vx voltage is set on this board** *(MATEK F405-WING-V2, [official spec](https://www.mateksys.com/?portfolio=f405-wing-v2))*: the Vx BEC is **5 V by default**, raised by bridging **one** of two solder-jumper pads labeled **`6V`** and **`7.2`** (`7V2`). Key points that differ from many other FCs:
+- There is **no `5V` pad and no factory bridge to remove.** 5 V is simply what you get when *neither* pad is bridged — nothing to "wipe away."
+- These two voltage pads are a **separate feature from the `Vx2`→`Vx` servo-rail bridge in 2.2.** They are **not next to the servo rails** — they sit on a different part of the board. **Identify them by their `6V` / `7.2` silkscreen label, not by location.**
 
-**Checkpoint 2:** One clean `Vx2`→`Vx` bridge (continuity-confirmed); voltage jumper on `6V`; no stray solder. Actual rail voltage is metered under power in Phase 9.
+1. Confirm **both** the `6V` and `7.2` pads are **open/unbridged** — this is the factory 5 V default.
+2. Bridge **only the `6V` pad** with a small drop of solder. **Leave the `7.2` pad open.**
+3. Never bridge both pads, and never bridge `7.2`.
+
+*(For a stable 6 V output, MATEK notes the input must be > Vx + 1 V, i.e. > 7 V — 4S easily satisfies this.)*
+
+**Checkpoint 2:** One clean `Vx2`→`Vx` servo-rail bridge (continuity-confirmed); the `6V` voltage pad bridged and the `7.2` pad open; no stray solder. Actual rail voltage is metered under power in Phase 9.
 
 ---
 
