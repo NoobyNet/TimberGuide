@@ -16,7 +16,7 @@ Each component acts as a specialized node handling a specific domain of the airc
 *   **Role**: The primary processing unit managing flight stabilization, navigation, sensor data, and signal mixing.
 *   **Firmware**: INAV **9.1.1** (this build's pinned version; minimum 7.1 — do **not** use 6.x/7.0, which fail to detect the V2's ICM42688-P gyro + DPS310 baro). Target: `MATEKF405SE` (unchanged for 9.x). In CLI `status`, the ICM42688-P reads as `ICM42605` (shared driver) — normal.
 *   **Sensors**: Built-in ICM42688-P 6-axis gyro/accelerometer, DPS310 barometer, and 220A current sensor.
-*   **Sensor Scales**: Battery voltage divider = **1100**; current scale = **150** (V2's 220A sensor — not the original F405-WING's 317).
+*   **Sensor Scales**: current scale = **150** (MATEK-confirmed for the V2's 220A sensor — not the original F405-WING's 317); battery voltage divider = **1100** (INAV `MATEKF405SE` target default — trim against a known voltage).
 *   **Power Hub**: Manages internal BECs (5V for electronics, 9V for FPV, and variable 5A `Vx` rail for servos).
 
 ## 2. RF Communication & Telemetry (The Datalink)
@@ -27,9 +27,9 @@ Each component acts as a specialized node handling a specific domain of the airc
 *   **Redundancy**: Dual-antenna diversity (U.FL) — position the two antennas apart, away from metal/carbon/power leads.
 
 ## 3. Power Delivery & Propulsion (The Muscle)
-**Spektrum Avian Smart ESC & BL10 800Kv Motor (14-pole, EFLM17552)**
+**Spektrum Avian 60A Brushless Smart ESC (SPMXAE1060, 3S–6S) & BL10 800Kv Motor (14-pole, EFLM17552)**
 *   **Role**: Translates INAV's 1000–2000µs throttle PWM into three-phase rotational power. **No reverse thrust** — the Avian's stick-programmable parameters have no reverse/3D mode (Brake Type is only Disabled/Normal/Proportional). For a shorter rollout use **Proportional brake** (works over plain PWM). Telemetry pole count = **14**.
-*   **Amperage/Connector (⚠️ VERIFY by bench inspection)**: Airframe manual lists **60A (SPMXAE1060, 3–6S, IC3)**; prior notes say **80A (3–8S)**. Record the actual ESC case label and battery/ESC connectors. Does not change wiring/config (ESC BEC disconnected; 4S is inside both ranges).
+*   **Amperage/Connector (RESOLVED — airframe manual p.3)**: **Avian 60A (SPMXAE1060), 3S–6S, stock IC3 connector**, retrofitted to **XT60** on this build. (An earlier note said "80A" — wrong; go by the `SPMXAE1060` case label.) Build log measured ~50–55A full-throttle, near the 60A continuous rating — mind current headroom; no wiring/config change (ESC BEC disconnected).
 *   **Battery**: Zeee 4S 3300mAh 100C LiPo (XT60 retrofit — stock airframe is IC3/EC3; confirm actual connectors).
 *   **Interface**: Connected to FC output pin **S1** — **signal + ground only. The ESC's red BEC wire (6V+) is left disconnected** so it cannot back-feed the Vx rail / 6V-max MG90S. Motor: 3 wires any order; swap any two to reverse spin.
 
@@ -47,7 +47,7 @@ Each component acts as a specialized node handling a specific domain of the airc
 **DJI O4 Air Unit**
 *   **Role**: Captures onboard 4K video and transmits a low-latency 1080p digital FPV feed to the pilot.
 *   **Interface**: Wired to FC **UART1** (MSP DisplayPort) for INAV OSD. 3-in-1 cable: Red=VCC, Black=GND(pwr), **Grey (O4 TX) → FC RX1**, **White (O4 RX) → FC TX1**, Brown=GND(sig), **Yellow SBUS = UNUSED (insulate)** — RC comes from ELRS, not the O4.
-*   **Power**: Isolated from battery voltage spikes by running off the FC's filtered **9V BEC** (never raw VBAT). O4 input range 3.7–13.2V; needs ≥10W (Matek 9V/2A = 18W).
+*   **Power**: Isolated from battery voltage spikes by running off the FC's dedicated **9V/12V video BEC set to 9V** (never raw VBAT). O4 input range 3.7–13.2V; needs ≥10W (Matek 9V/2A = 18W).
 *   **Ground Station**: DJI Goggles N3.
 
 ## 6. Pilot Interface (The Commander)

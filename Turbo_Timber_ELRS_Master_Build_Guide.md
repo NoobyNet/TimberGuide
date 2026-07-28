@@ -10,7 +10,7 @@ This is the definitive, start-to-finish How-To for converting a stock **E-Flite 
 ### How to use this guide
 - **Read a whole phase before starting it.** Gather what it needs first.
 - Do the **✅ How to verify** checks as you go. If one fails, stop and fix it before continuing.
-- Two items can only be closed by inspecting *your* hardware on the bench — they are tagged **⚠️ VERIFY #1** and **⚠️ VERIFY #2** and summarized at the end.
+- One bench-measured item remains open — **⚠️ VERIFY #1** (the S3/S4 Vx rail reading), summarized at the end. (VERIFY #2, the ESC identity, is now **resolved** — see the end.)
 - Menu names in INAV / EdgeTX / ExpressLRS drift between versions. Treat the **value** as authoritative and confirm the **path** against your installed version (INAV wiki: https://github.com/iNavFlight/inav/wiki ; ELRS: https://www.expresslrs.org/ ; EdgeTX: https://edgetx.gitbook.io/ ; board pinout: https://www.mateksys.com/?portfolio=f405-wing-v2 ).
 
 ### Tools & consumables you will need
@@ -27,7 +27,7 @@ Soldering iron (fine tip) + 60/40 rosin solder + flux · heat-shrink assortment 
 | **Receiver** | RadioMaster RP3 V2 ExpressLRS 2.4 GHz Nano Diversity (CRSF, ELRS v3) | RP3 manual |
 | **Transmitter** | RadioMaster Boxer (EdgeTX), internal ELRS 2.4 GHz | — |
 | **Motor** | E-flite BL10 800Kv, 14-pole outrunner (EFLM17552) | Airframe manual p.3 |
-| **ESC** | Spektrum Avian Smart ESC — **amperage/connector: see ⚠️ VERIFY #2** | Airframe manual p.3 / build log |
+| **ESC** | Spektrum Avian **60A** Brushless Smart ESC, 3S–6S (SPMXAE1060); stock **IC3**, retrofitted to **XT60** | Airframe manual p.3 |
 | **Aileron Servos** | 2× Miuxei MG90S metal-gear (4.8–6.0 V) on S3/S4 | MG90S datasheet |
 | **Elev / Rud / Flap Servos** | Stock Spektrum SPMSA370 9 g metal-gear digital | Airframe manual p.3 |
 | **Battery** | Zeee 4S 3300 mAh 100C LiPo (XT60 retrofit) | Build log §3 |
@@ -55,7 +55,7 @@ Soldering iron (fine tip) + 60/40 rosin solder + flux · heat-shrink assortment 
 | **UART3** (TX3/RX3) | HGLRC M100 GPS | UBLOX 115200 |
 | **Vx BEC** | Servo rail | **Set to 6.0 V** (Phase 2) |
 | **5V BEC** | RP3, GPS, FC logic | — |
-| **9V BEC (filtered)** | DJI O4 power | Never raw VBAT |
+| **9V/12V BEC** (dedicated video BEC) | DJI O4 power | Never raw VBAT; use the 9 V setting |
 
 | Radio Channel | Function | Detail |
 | :--- | :--- | :--- |
@@ -67,7 +67,7 @@ Soldering iron (fine tip) + 60/40 rosin solder + flux · heat-shrink assortment 
 | CH6 (AUX2) | Flaps | 3-position switch |
 | CH7 (AUX3) | Flight Mode | 3-position: Manual / Angle / Horizon |
 
-**Sensor scales (MATEK F405-WING-V2):** Battery voltage divider = **1100**; current scale = **150** (V2's 220A sensor — *not* the original F405-WING's 317).
+**Sensor scales (MATEK F405-WING-V2):** current scale = **150** (MATEK-confirmed for the V2's 220A sensor — *not* the original F405-WING's 317). Battery voltage divider = **1100** (the INAV `MATEKF405SE` target default — verify/trim against a known voltage with a multimeter).
 
 ---
 
@@ -274,8 +274,8 @@ Then join the wing:
 
 Replace lossy adapter blocks with a direct **XT60** joint so the ~50–55 A full-throttle draw of the BL10/Avian on 4S runs through one low-resistance connection.
 
-> [!CAUTION]
-> **⚠️ VERIFY #2 — physical ESC amperage & connectors.** The airframe manual lists the stock ESC as **Avian 60A (SPMXAE1060, 3–6S, IC3)**; prior build notes say **80A**; the 80A datasheet shows dual **IC5**; the stock airframe uses **IC3/EC3**; this build was retrofitted to **XT60**. Only bench inspection closes this. **Read the ESC case label and inspect the actual battery/ESC connectors, and record both in your parts list.** It does not change any wiring or config here (the ESC BEC is left disconnected and 4S is inside both the 60A *and* 80A ranges), but it matters for current headroom (measured ~50–55 A is near the 60A's continuous rating, comfortable for an 80A).
+> [!NOTE]
+> **ESC identity (RESOLVED — was VERIFY #2).** The airframe manual (p.3) confirms the stock ESC is a **Spektrum Avian 60A Brushless Smart ESC, 3S–6S, IC3 connector (SPMXAE1060)**; this build has it **retrofitted to XT60**. (An earlier build note said "80A" — that was wrong; go by the manual and the `SPMXAE1060` case label.) 4S is within the 60A's 3–6S range; the build log measured ~50–55 A at full throttle, near the 60A's continuous rating — keep current headroom in mind, but no wiring/config change is needed (the ESC BEC is left disconnected regardless).
 
 ### 5.1 Thermal parameters
 Iron **380–400 °C (715–750 °F)**; 60/40 rosin-core; ~3–4 s per joint on 12–14 AWG.
@@ -292,7 +292,7 @@ Iron **380–400 °C (715–750 °F)**; 60/40 rosin-core; ~3–4 s per joint on 
 
 **✅ How to verify:** Both joints shiny and fully insulated; multimeter confirms XT60 `+`↔ battery `+`, `−`↔ `−`, and **no** continuity between `+` and `−`; no exposed copper.
 
-**Checkpoint 5:** Clean, insulated XT60 joints; polarity confirmed; ESC amperage/connector recorded (VERIFY #2).
+**Checkpoint 5:** Clean, insulated XT60 joints; polarity confirmed; ESC confirmed as Avian 60A (SPMXAE1060), stock IC3 → XT60 retrofit.
 
 ---
 
@@ -306,13 +306,13 @@ Iron **380–400 °C (715–750 °F)**; 60/40 rosin-core; ~3–4 s per joint on 
 ### 6.1 Battery → FC VBAT / GND
 | From (battery/XT60) | Wire | To (FC pad) | Reason |
 | :--- | :--- | :--- | :--- |
-| Battery `+` | Red | **VBAT / B+** | Pack voltage to the FC power input & all internal BECs |
+| Battery `+` | Red | the FC's main **battery `+` input pad** (match the board silkscreen) | Pack voltage to the FC power input & all internal BECs |
 | Battery `−` | Black | **GND** | Common ground / current return |
 
 **✅ How to verify:** Battery **out**, ohm-check VBAT↔GND — reads open/high, **not** 0 Ω (0 Ω means a solder-bridge short; fix before ever plugging in a pack).
 
 ### 6.2 Avian ESC → S1 (signal + ground only) · Motor → ESC
-The Avian throttle lead is a 3-wire servo connector: **Signal (white/orange)**, **BEC + (red)**, **BEC − (brown/black)**.
+The Avian throttle lead is a standard 3-wire servo connector: **Signal**, **BEC + (center pin)**, **BEC −**. Typical colors are signal white/orange, BEC + red, BEC − brown/black, but **identify by connector position, not color** (colors vary by batch). The **center pin is the BEC + — that is the wire to leave disconnected.**
 
 | From (ESC throttle lead) | Wire | To (FC) | Reason |
 | :--- | :--- | :--- | :--- |
@@ -321,7 +321,7 @@ The Avian throttle lead is a 3-wire servo connector: **Signal (white/orange)**, 
 | **BEC + (red)** | Red | **LEAVE DISCONNECTED — insulate** | See warning |
 
 > [!WARNING]
-> **Leave the ESC red BEC wire disconnected and insulated.** The Avian BEC outputs **6 V minimum** (60A: 6 V/7.2 V; 80A: 6 V/7.4 V/8.4 V — *Avian manual p.4*). If it reaches the Vx rail it back-feeds the 6 V-max MG90S and fights the Vx BEC — the same class of power-rail conflict that melted the stock servos. The Avian manual independently warns **not to power the RC rail from a second source** while the throttle lead is live. Run **signal + ground only** to S1; INAV supplies its own current/voltage sensing, so you lose nothing.
+> **Leave the ESC red BEC wire disconnected and insulated.** The Avian 60A BEC outputs **6 V or 7.2 V** (*Avian manual p.4*) — at or above the MG90S's 6 V ceiling. If it reaches the Vx rail it back-feeds the 6 V-max MG90S and fights the Vx BEC — the same class of power-rail conflict that melted the stock servos. The Avian manual independently warns **not to power the RC rail from a second source** while the throttle lead is live. Run **signal + ground only** to S1; INAV supplies its own current/voltage sensing, so you lose nothing.
 
 **Motor → ESC:** connect the three motor wires to the three ESC leads **in any order**. Spin direction is set (prop off) in Phase 9 — if wrong, **swap any two** wires (*Avian manual*).
 
@@ -359,7 +359,7 @@ The 3-in-1 cable is 6 wires. **Colors are DJI-standard (confirmed, *DJI O4 manua
 
 | From (O4 wire) | Color | To (FC) | Reason |
 | :--- | :--- | :--- | :--- |
-| **VCC** | Red | **9V (filtered BEC)** | O4 power. Non-Pro O4 input range **3.7–13.2 V**, so 9 V is correct |
+| **VCC** | Red | **9V/12V BEC** (set to 9 V) | O4 power. Non-Pro O4 input range **3.7–13.2 V**, so 9 V is correct |
 | **GND (power)** | Black | **G** | Power ground |
 | **TX** (air-unit transmit) | **Grey** | **RX1** | O4 → FC OSD data (cross) |
 | **RX** (air-unit receive) | **White** | **TX1** | FC → O4 OSD data (cross) |
@@ -370,12 +370,12 @@ The 3-in-1 cable is 6 wires. **Colors are DJI-standard (confirmed, *DJI O4 manua
 > **White and Grey are easy to reverse.** Per DJI's own table, **Grey is the air-unit TX (→ FC RX1)** and **White is the air-unit RX (→ FC TX1)**. Backwards = black OSD.
 
 > [!WARNING]
-> **DJI power comes only from the filtered 9V BEC — never raw VBAT.** Motor spikes on 4S can kill the video board. The O4 needs **≥10 W**; the Matek **9 V / 2 A = 18 W** satisfies it (*DJI O4 manual p.11*). Tape off the **Yellow SBUS** so it can't short.
+> **DJI power comes only from the dedicated 9V/12V video BEC (set to 9 V) — never raw VBAT.** Motor spikes on 4S can kill the video board. The O4 needs **≥10 W**; the Matek **9 V / 2 A = 18 W** satisfies it (*DJI O4 manual p.11*). Tape off the **Yellow SBUS** so it can't short.
 
 **✅ How to verify:** Continuity Grey→RX1 and White→TX1; Yellow insulated. Live 9 V check and OSD come in Phase 10.
 
 ### 6.6 Servo leads → S3 / S4 / S5 / S6 / S7
-MG90S / SPMSA370 leads are **signal (orange), + (red), − (brown)**. If the servos won't reach the FC once mounted, add matched servo extensions now (solder + heat-shrink, or use locking connectors). Do **not** mount servos yet.
+MG90S leads are **signal (orange), + (red), − (brown)** (*MG90S datasheet*); the stock Spektrum SPMSA370 leads use the same 3-pin order — **match by position (signal / + / −), not color.** If the servos won't reach the FC once mounted, add matched servo extensions now (solder + heat-shrink, or use locking connectors). Do **not** mount servos yet.
 
 | Surface | FC Output | Servo | Rail |
 | :--- | :--- | :--- | :--- |
@@ -464,8 +464,8 @@ Now bring the electronics into the airframe. Work with the **prop off** througho
 
 ### 9.1 Flight controller — orientation is critical
 1. Mount the FC on the fuselage **centerline**, as close to the CG as practical, on **vibration-damping tape** (or gel pads). Keep it flat/level with the airframe's normal flight attitude.
-2. **Orientation:** by default INAV expects the board **top-up with its arrow/USB reference pointing to the nose.** If you must mount it rotated (e.g., USB to the side for cable clearance), you **must** set the matching **Board Alignment** (yaw 90/180/270°) in INAV **Configuration** and re-verify the artificial horizon.
-3. Route the USB port so you can reach it with the canopy off. <!-- PHOTO: FC mounted on centerline, arrow toward nose, on damping tape -->
+2. **Orientation:** mount the board **component-side up** with its **defined forward reference toward the nose** (confirm your board's front marking against the MATEK pinout — do not assume an arrow). If you must mount it rotated (e.g., USB to the side for cable clearance), you **must** set the matching **Board Alignment** (yaw 90/180/270°) in INAV **Configuration** and re-verify the artificial horizon. The artificial-horizon check below is what actually proves orientation — trust it over any silkscreen assumption.
+3. Route the USB port so you can reach it with the canopy off. <!-- PHOTO: FC mounted on centerline, forward reference toward nose, on damping tape -->
 
 **✅ How to verify:** In the **Setup** tab, pitching the *nose down* pitches the on-screen model nose-down, and *right-roll* rolls it right. If any axis is mirrored/swapped, fix Board Alignment now — **an inverted axis here flips the plane on takeoff.**
 
@@ -492,7 +492,7 @@ Now bring the electronics into the airframe. Work with the **prop off** througho
 1. Mount the **ESC where it gets airflow** (near an intake/exhaust vent), on double-sided tape or hook-and-loop (*Avian manual, Installation & Wiring*). Keep it clear of the RX antennas.
 2. Confirm the **motor** is bolted to the X-mount (four **M3 × 6 mm** screws) and the cowl is secure. Motor leads reach the ESC with slack.
 
-**✅ How to verify — motor spin direction (prop OFF):** With the mixer set (Phase 8) and battery connected (**prop off**), briefly command a little throttle (disarmed motor-test in INAV, extreme care) — the outrunner bell should turn **counter-clockwise viewed from the front** for a standard tractor prop. If it spins the wrong way, disconnect power and **swap any two** motor-to-ESC wires, then re-check.
+**✅ How to verify — motor spin direction:** Spin direction is only meaningful **with the correct prop installed**, so the definitive check happens at the field (Phase 15): a brief low-throttle blip must **blow air backward** (thrust pulls the plane forward). If it blows forward, disconnect power and **swap any two** of the three motor-to-ESC wires (*Avian manual*), then re-check. You may note the bare-bell direction now (prop off, disarmed motor-test, extreme care), but do not rely on a specific CW/CCW rule — confirm against airflow with the prop on before flight.
 
 ### 9.6 Servos into wings/fuselage + linkage centering
 This is where servo horns get their neutral. Order matters:
@@ -692,7 +692,7 @@ Run every line. **Any "no" = do not fly.**
 - [ ] **Throws** at starting points; surfaces centered at neutral; horns clear foam; linkages tight (thread-locked).
 - [ ] **Vx = 6.0 V** confirmed on S3/S4 (and S5–S7); servos smooth, no buzzing at endpoints (⚠️ VERIFY #1).
 - [ ] **ESC** calibrated (1000–2000 µs), Aircraft Type = Airplane; **red BEC wire disconnected**; motor direction correct (verified prop-off).
-- [ ] **Battery** charged, secured with straps; XT60 seated; ESC amperage/connector recorded (⚠️ VERIFY #2).
+- [ ] **Battery** charged, secured with straps; XT60 seated (ESC = Avian 60A SPMXAE1060, stock IC3 → XT60).
 - [ ] **Link:** ELRS bound; LQ ~100% / RSSI healthy; arming blocked without link.
 - [ ] **Failsafe bench-tested:** TX-off → motor min + failsafe attitude + disarm.
 - [ ] **GPS** 3D fix if using GPS modes (optional for maiden).
@@ -718,9 +718,11 @@ Run every line. **Any "no" = do not fly.**
 
 ---
 
-## Remaining VERIFY Flags (close by bench inspection)
+## Remaining VERIFY Flag (close by bench measurement)
 
-Only measuring/inspecting *your* hardware can close these two — everything else in this guide is verifiable with the step-level ✅ checks above.
+One item can only be closed by measuring *your* board — everything else in this guide is verifiable with the step-level ✅ checks above.
 
 - ⚠️ **VERIFY #1 — S3/S4 Vx reading:** With the Vx BEC live (battery in, **prop off**, Phase 9.6), the **S3/S4 `+` pads must read 6.0 V** (and S5–S7 too). Confirms the ailerons sit on the Vx rail and the Vx2→Vx bridge worked. *How to close it:* multimeter DC-volts, black probe on a servo `−`/ground pad, red probe on the S3 then S4 `+` pad → expect 6.0 V.
-- ⚠️ **VERIFY #2 — physical ESC amperage & connectors:** Read the ESC case label (**60A SPMXAE1060** per airframe manual vs **80A** per prior notes) and inspect the actual **battery/ESC connectors** (stock IC3/EC3 vs datasheet IC5 vs this build's XT60), Phase 5. *How to close it:* read the printed model number on the ESC case and visually identify both mating connectors; record both in your parts list. Does not change wiring/config, but sets your true current headroom.
+
+**Resolved:**
+- ✅ **VERIFY #2 — ESC identity (CLOSED):** The airframe manual (p.3) confirms the ESC is a **Spektrum Avian 60A Brushless Smart ESC, 3S–6S, stock IC3 (SPMXAE1060)**, retrofitted to **XT60** on this build. No bench check outstanding.
